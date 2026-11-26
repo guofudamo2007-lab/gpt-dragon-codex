@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "gpt-dragon-codex",
+  "version": "0.1.0-preview.1",
+  "description": "用白紫龙娘面板选择推理强度，并运行由插件创建的本地 Codex 会话。",
+  "keywords": ["codex", "mcp", "reasoning", "dragon"],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "GPT 龙娘 · Codex",
+        "shortDescription": "龙娘推理面板与本地 Codex 会话",
+        "longDescription": "在龙娘面板中选择模型和推理强度，向插件自己创建的 Codex 会话提交任务，查看状态并处理请求。支持 MCP 面板与本机浏览器入口；推理设置从下一轮生效。",
+        "category": "Productivity",
+        "defaultPrompt": ["打开 GPT 龙娘控制台。"],
+        "brandColor": "#B9A6EF"
+      }
+    }
+  }
+}

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="dragon-http-token" content="__DRAGON_HTTP_TOKEN__">
+  <meta name="description" content="用白紫龙娘呈现 Codex 的推理档位，并从独立会话中执行真实任务。">
+  <title>龙龙 · Codex</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <a class="brand" href="#" aria-label="龙龙 Codex 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M9 12 6 5l7 4M23 12l3-7-7 4"/><path d="M7 15c0-6 18-6 18 0v5c0 6-18 6-18 0v-5Z"/><path d="M12 17h.01M20 17h.01" stroke-width="3" stroke-linecap="round"/><path d="m14 22 2 1 2-1"/></svg>
+        </span>
+        <span class="brand-copy"><strong>龙龙 <span>· Codex</span></strong><small>让思考，有一点可爱。</small></span>
+      </a>
+      <button class="icon-button theme-button" id="theme-button" type="button" title="切换明暗外观" aria-label="切换明暗外观">
+        <svg class="theme-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 14.4A8.5 8.5 0 0 1 9.6 3.8 8.5 8.5 0 1 0 20.2 14.4Z"/></svg>
+      </button>
+    </header>
+
+    <div class="notice" id="notice" role="alert" hidden>
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v4M10 13.4h.01"/></svg>
+      <p id="notice-text"></p>
+      <button type="button" class="notice-dismiss" id="notice-dismiss" aria-label="关闭提示">×</button>
+    </div>
+
+    <main class="app-grid">
+      <section class="companion-panel" aria-label="龙娘与思考档位">
+        <div class="panel-topline">
+          <div class="connection-state" id="connection-state" data-state="disconnected" role="status">
+            <span class="status-dot" aria-hidden="true"></span><span id="connection-label">正在检查连接</span>
+          </div>
+          <span class="preview-badge" id="preview-badge" hidden>外观预览</span>
+          <span class="session-badge" id="session-badge" hidden>独立会话</span>
+        </div>
+
+        <div class="character-stage" id="character-stage" data-face="idle" data-activity="idle">
+          <div class="stage-ring stage-ring-outer" aria-hidden="true"></div>
+          <div class="stage-ring stage-ring-inner" aria-hidden="true"></div>
+          <span class="stage-spark spark-one" aria-hidden="true">✦</span>
+          <span class="stage-spark spark-two" aria-hidden="true">✧</span>
+          <span class="stage-spark spark-three" aria-hidden="true">·</span>
+          <div class="dragon-frame" id="dragon-frame">
+            <img class="dragon-image dragon-idle" src="../assets/dragon-idle.png" alt="白紫色 Q 版龙娘，呆呆地等待唤醒" draggable="false">
+            <img class="dragon-image dragon-awake" src="../assets/dragon-awake.png" alt="白紫色 Q 版龙娘，睁着紫色眼睛" draggable="false">
+            <div class="dragon-eyes" aria-hidden="true"><i class="eye eye-left"></i><i class="eye eye-right"></i></div>
+            <div class="asset-placeholder" id="asset-placeholder" hidden><span>✧</span><p>形象素材暂未载入</p><small>连接与任务功能仍可使用</small></div>
+          </div>
+          <div class="ground-shadow" aria-hidden="true"></div>
+          <span class="stage-caption" id="stage-caption">准备好，再唤醒我。</span>
+        </div>
+
+        <div class="effort-card" id="effort-card">
+          <div class="effort-heading">
+            <span class="small-label" id="effort-context">思考档位</span>
+            <span class="next-turn-label" id="next-turn-label" hidden>下一轮生效</span>
+          </div>
+          <div class="effort-title-row">
+            <h1 id="effort-label">等待连接</h1>
+            <span class="effort-code" id="effort-code"></span>
+          </div>
+          <p class="model-caption" id="model-caption">连接后读取真实模型与可用档位</p>
+          <div class="slider-wrap">
+            <div class="slider-rail" aria-hidden="true"><div class="slider-fill" id="slider-fill"></div></div>
+            <input id="effort-slider" class="effort-slider" type="range" min="0" max="4" value="0" step="1" aria-label="思考档位" disabled>
+          </div>
+          <div class="effort-ticks" id="effort-ticks" aria-label="可选思考档位"></div>
+          <p class="effort-description" id="effort-description">档位由 Codex 返回，眼睛亮度随选择变化。</p>
+        </div>
+
+        <div class="companion-bottom">
+          <p id="companion-hint">本面板管理自己的 Codex 会话。</p>
+          <button type="button" class="text-button" id="preview-toggle" hidden>试试外观</button>
+        </div>
+      </section>
+
+      <details class="workbench" id="workbench" open>
+        <summary class="workbench-summary">
+          <span><span class="summary-eyebrow">一起做点什么</span><strong>Codex 工作台</strong></span>
+          <span class="summary-end"><span class="task-status" id="task-status" data-state="idle">尚未运行</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></span>
+        </summary>
+
+        <div class="workbench-content">
+          <div class="connect-row">
+            <div><strong id="connect-title">连接本机 Codex</strong><p id="connect-description">读取可用模型后，就能开始任务。</p></div>
+            <button type="button" class="button button-secondary" id="connect-button"><span>连接</span><svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4 9h10m-4-4 4 4-4 4"/></svg></button>
+          </div>
+
+          <form id="task-form" class="task-form">
+            <div class="field">
+              <label for="model-select">模型 <span>从当前 Codex 读取</span></label>
+              <div class="select-wrap"><select id="model-select" disabled><option value="">连接后读取模型</option></select><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></div>
+            </div>
+
+            <div class="field">
+              <label for="cwd-input">项目目录 <span>绝对路径</span></label>
+              <div class="input-with-icon"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M2.5 5a1 1 0 0 1 1-1h5l2 2h6a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1V5Z"/></svg><input id="cwd-input" type="text" placeholder="例如 D:\Projects\my-app" autocomplete="off" spellcheck="false" aria-describedby="cwd-help"></div>
+              <p class="field-help" id="cwd-help">任务只在你指定的目录中开始。</p>
+            </div>
+
+            <div class="field prompt-field">
+              <label for="prompt-input">这次想做什么？</label>
+              <textarea id="prompt-input" rows="4" placeholder="告诉龙龙你的任务，比如：检查这个项目的启动方式，并说明目前缺少什么。" maxlength="16000"></textarea>
+              <div class="prompt-footer"><span id="prompt-note">发送时使用上方所选模型与档位</span><span id="prompt-count" aria-hidden="true">0</span></div>
+            </div>
+
+            <div class="task-controls">
+              <label class="checkbox-label"><input id="new-thread" type="checkbox"><span>新建会话</span></label>
+              <div class="task-action-buttons">
+                <button type="button" class="button button-stop" id="stop-button" hidden><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>停止</button>
+                <button type="submit" class="button button-primary" id="start-button" disabled><span id="start-button-label">开始任务</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 10h10m-4-4 4 4-4 4"/></svg></button>
+              </div>
+            </div>
+          </form>
+
+          <section class="approvals" id="approvals" aria-label="需要你处理的请求" aria-live="polite" hidden></section>
+
+          <section class="output-section" aria-labelledby="output-heading">
+            <div class="output-heading"><h2 id="output-heading">任务记录</h2><span id="output-state">等待第一条任务</span><button type="button" class="icon-button refresh-button" id="refresh-button" title="刷新真实状态" aria-label="刷新真实状态"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.5 9a6.5 6.5 0 1 0-1.7 5.5M16.5 4.5V9H12"/></svg></button></div>
+            <div class="output-log" id="output-log" role="log" aria-live="polite" aria-relevant="additions text" tabindex="0">
+              <div class="empty-output" id="empty-output"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="6" y="8" width="24" height="21" rx="5"/><path d="m12 15 4 3-4 3m8 0h4"/></svg><p>写下任务，剩下的交给我们。</p><span>这里会显示真实输出和需要处理的请求。</span></div>
+            </div>
+            <div class="session-footer"><span id="session-meta">尚未创建会话</span><span id="last-updated"></span></div>
+          </section>
+
+          <p class="scope-note"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 7v4m0-6h.01"/></svg><span id="scope-note">这是一段独立的 Codex 会话，不会接管其他已打开的聊天。</span></p>
+        </div>
+      </details>
+    </main>
+
+    <footer class="app-footer"><span>GPT 龙娘 · 独立创作</span><span id="transport-label">正在检查运行环境</span></footer>
+  </div>
+  <script src="./bridge.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

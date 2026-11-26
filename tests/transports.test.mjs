@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PassThrough } from 'node:stream';
+import { once } from 'node:events';
+import http from 'node:http';
+import { startHttp, startStdio, TOOLS, PANEL_URI, createDispatcher } from '../server.mjs';
+
+function serviceFixture() {
+  const calls = [];
+  let connection = 'disconnected';
+  return {
+    calls,
+    snapshot: () => ({ connection, status: 'idle', threadId: null, messages: [], approvals: [] }),
+    initialize: async () => { calls.push('initialize'); connection = 'connected'; },
+    models: async () => { calls.push('models'); return [{ model: 'fixture-model', supportedReasoningEfforts: [{ reasoningEffort: 'high' }] }]; },
+    start: async args => { calls.push({ start: args }); },
+    interrupt: async () => { calls.push('interrupt'); },
+    approve: async args => { calls.push({ approve: args }); },
+    close: async () => { calls.push('close'); },
+  };
+}
+
+test('opening and status are side-effect-free and expose the MCP UI resource', async () => {
+  const service = serviceFixture();
+  const dispatch = createDispatcher(service);
+  assert.equal((await dispatch('dragon_open')).connection, 'disconnected');
+  assert.equal((await dispatch('dragon_status')).status, 'idle');
+  assert.deepEqual(service.calls, []);
+  const open = TOOLS.find(t => t.name === 'dragon_open');
+  assert.equal(open._meta.ui.resourceUri, PANEL_URI);
+  assert.ok(open._meta['openai/ui'].entrypoints.some(e => e.type === 'thread'));
+  assert.deepEqual(TOOLS.find(t => t.name === 'dragon_start')._meta.ui.visibility, ['app']);
+  assert.equal(TOOLS.find(t => t.name === 'dragon_start').annotations.readOnlyHint, false);
+});
+
+test('stdio MCP negotiates lifecycle and tool calls without mixing stdout logs', async () => {
+  const input = new PassThrough(); const output = new PassThrough();
+  const service = serviceFixture();
+  const transport = startStdio({ service, input, output, loadPanel: async () => '<html>fixture</html>' });
+  let pending = ''; const replies = [];
+  output.on('data', chunk => { pending += chunk; while (pending.includes('\n')) { const end = pending.indexOf('\n'); replies.push(JSON.parse(pending.slice(0, end))); pending = pending.slice(end + 1); output.emit('reply'); } });
+  async function request(id, method, params) {
+    input.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    for (;;) { const found = replies.find(r => r.id === id); if (found) return found; await once(output, 'reply'); }
+  }
+  assert.equal((await request(1, 'tools/list')).error.code, -32002);
+  const init = await request(2, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+  assert.equal(init.result.protocolVersion, '2025-11-25');
+  assert.equal((await request(3, 'tools/list')).result.tools.length, 7);
+  const opened = await request(4, 'tools/call', { name: 'dragon_open', arguments: {} });
+  assert.equal(opened.result.structuredContent.connection, 'disconnected');
+  assert.deepEqual(service.calls, []);
+  const ui = await request(5, 'resources/read', { uri: PANEL_URI });
+  assert.equal(ui.result.contents[0].mimeType, 'text/html;profile=mcp-app');
+  assert.equal((await request(6, 'resources/read', { uri: 'file:///etc/passwd' })).error.code, -32602);
+  assert.equal((await request(7, 'tools/call', { name: 'run_shell' })).error.code, -32602);
+  await request(8, 'tools/call', { name: 'dragon_connect', arguments: {} });
+  assert.deepEqual(service.calls, ['initialize']);
+  await transport.close();
+});
+
+test('HTTP listener requires a capability token and rejects hostile origin / host', async (t) => {
+  const service = serviceFixture();
+  const token = 'a'.repeat(64);
+  const transport = await startHttp({ service, token, loadPanel: async () => '<meta name="dragon-http-token" content="__DRAGON_HTTP_TOKEN__">' });
+  t.after(() => transport.close());
+  const home = await fetch(transport.url);
+  assert.equal(home.status, 200);
+  assert.ok((await home.text()).includes(token));
+  assert.equal(home.headers.get('x-frame-options'), 'DENY');
+  assert.equal((await fetch(transport.url + 'api/status')).status, 403);
+  const headers = { 'X-Dragon-Token': token, 'Content-Type': 'application/json' };
+  const status = await fetch(transport.url + 'api/status', { headers });
+  assert.equal(status.status, 200);
+  assert.equal((await status.json()).connection, 'disconnected');
+  const hostile = await fetch(transport.url + 'api/action', { method: 'POST', headers: { ...headers, Origin: 'https://untrusted.example' }, body: JSON.stringify({ action: 'start', args: {} }) });
+  assert.equal(hostile.status, 403);
+  assert.deepEqual(service.calls, []);
+  const rebindingStatus = await new Promise((resolve, reject) => {
+    const req = http.get(transport.url + 'api/status', { headers: { ...headers, Host: 'untrusted.example' } }, res => { res.resume(); resolve(res.statusCode); });
+    req.once('error', reject);
+  });
+  assert.equal(rebindingStatus, 421);
+  assert.deepEqual(service.calls, []);
+  const connected = await fetch(transport.url + 'api/action', { method: 'POST', headers, body: JSON.stringify({ action: 'connect' }) });
+  assert.equal(connected.status, 200);
+  assert.equal((await connected.json()).result.connection, 'connected');
+  assert.deepEqual(service.calls, ['initialize']);
+  assert.equal((await fetch(transport.url + 'api/action', { method: 'POST', headers, body: '{bad' })).status, 400);
+  assert.equal((await fetch(transport.url + 'api/action', { method: 'POST', headers, body: JSON.stringify({ action: 'shell', args: { command: 'bad' } }) })).status, 400);
+});
