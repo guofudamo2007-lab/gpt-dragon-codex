@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="dragon-http-token" content="__DRAGON_HTTP_TOKEN__">
-  <meta name="description" content="用白紫龙娘呈现 Codex 的推理档位，并从独立会话中执行真实任务。">
+  <meta name="description" content="用白紫龙娘呈现 Codex 的推理档位与陪伴形态，并从独立会话中执行真实任务。">
   <title>龙龙 · Codex</title>
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -18,9 +18,15 @@
         </span>
         <span class="brand-copy"><strong>龙龙 <span>· Codex</span></strong><small>让思考，有一点可爱。</small></span>
       </a>
-      <button class="icon-button theme-button" id="theme-button" type="button" title="切换明暗外观" aria-label="切换明暗外观">
-        <svg class="theme-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 14.4A8.5 8.5 0 0 1 9.6 3.8 8.5 8.5 0 1 0 20.2 14.4Z"/></svg>
-      </button>
+      <div class="header-actions">
+        <a class="header-pill-button" id="open-pet-link" href="/pet" target="_blank" rel="noopener" title="打开桌宠式陪伴小窗">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="3"/><path d="M10 8v4m-2-2h4"/></svg>
+          <span>陪伴小窗</span>
+        </a>
+        <button class="icon-button theme-button" id="theme-button" type="button" title="切换明暗外观" aria-label="切换明暗外观">
+          <svg class="theme-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 14.4A8.5 8.5 0 0 1 9.6 3.8 8.5 8.5 0 1 0 20.2 14.4Z"/></svg>
+        </button>
+      </div>
     </header>
 
     <div class="notice" id="notice" role="alert" hidden>
@@ -35,20 +41,52 @@
           <div class="connection-state" id="connection-state" data-state="disconnected" role="status">
             <span class="status-dot" aria-hidden="true"></span><span id="connection-label">正在检查连接</span>
           </div>
-          <span class="preview-badge" id="preview-badge" hidden>外观预览</span>
-          <span class="session-badge" id="session-badge" hidden>独立会话</span>
+          <div class="topline-badges">
+            <span class="form-badge" id="form-badge">呆萌态</span>
+            <span class="preview-badge" id="preview-badge" hidden>外观演示</span>
+            <span class="session-badge" id="session-badge" hidden>独立会话</span>
+          </div>
         </div>
 
-        <div class="character-stage" id="character-stage" data-face="idle" data-activity="idle">
+        <div class="character-stage" id="character-stage" data-face="idle" data-form="sleepy" data-activity="idle" data-eye-level="off">
+          <div class="stage-aura" aria-hidden="true"></div>
           <div class="stage-ring stage-ring-outer" aria-hidden="true"></div>
           <div class="stage-ring stage-ring-inner" aria-hidden="true"></div>
           <span class="stage-spark spark-one" aria-hidden="true">✦</span>
           <span class="stage-spark spark-two" aria-hidden="true">✧</span>
           <span class="stage-spark spark-three" aria-hidden="true">·</span>
+          <div class="pat-bubble" id="pat-bubble" role="status" aria-live="polite" hidden></div>
+
           <div class="dragon-frame" id="dragon-frame">
-            <img class="dragon-image dragon-idle" src="../assets/dragon-idle.png" alt="白紫色 Q 版龙娘，呆呆地等待唤醒" draggable="false">
-            <img class="dragon-image dragon-awake" src="../assets/dragon-awake.png" alt="白紫色 Q 版龙娘，睁着紫色眼睛" draggable="false">
-            <div class="dragon-eyes" aria-hidden="true"><i class="eye eye-left"></i><i class="eye eye-right"></i></div>
+            <div class="dragon-motion-layer">
+              <div class="dragon-pat-layer" id="dragon-pat-layer">
+                <div class="dragon-tilt-layer" id="dragon-tilt-layer">
+                  <div class="dragon-rig" id="dragon-rig">
+                    <img class="dragon-image dragon-idle" src="../assets/dragon-idle.png" alt="白紫色 Q 版龙娘，呆呆地等待唤醒" draggable="false">
+                    <img class="dragon-image dragon-awake" src="../assets/dragon-awake.png" alt="白紫色 Q 版龙娘，睁着紫色眼睛" draggable="false">
+                    <div class="dragon-blush" aria-hidden="true"></div>
+                    <div class="dragon-eyes" aria-hidden="true">
+                      <i class="eye eye-left"><b class="eye-star"></b></i>
+                      <i class="eye eye-right"><b class="eye-star"></b></i>
+                    </div>
+                    <div class="dragon-status-fx" aria-hidden="true">
+                      <span class="fx-sleepy fx-sleepy-1">z</span>
+                      <span class="fx-sleepy fx-sleepy-2">Z</span>
+                      <span class="fx-work fx-work-1">✦</span>
+                      <span class="fx-work fx-work-2">◇</span>
+                      <span class="fx-work fx-work-3">✧</span>
+                      <span class="fx-confirm">!</span>
+                      <span class="fx-done fx-done-1">✦</span>
+                      <span class="fx-done fx-done-2">★</span>
+                      <span class="fx-done fx-done-3">✧</span>
+                      <span class="fx-error">!</span>
+                    </div>
+                    <div class="pat-hearts" id="pat-hearts" aria-hidden="true"></div>
+                    <button type="button" class="pat-zone" id="pat-zone" aria-label="摸摸龙娘的头" title="点一下摸摸龙娘的头"></button>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="asset-placeholder" id="asset-placeholder" hidden><span>✧</span><p>形象素材暂未载入</p><small>连接与任务功能仍可使用</small></div>
           </div>
           <div class="ground-shadow" aria-hidden="true"></div>
@@ -71,6 +109,21 @@
           </div>
           <div class="effort-ticks" id="effort-ticks" aria-label="可选思考档位"></div>
           <p class="effort-description" id="effort-description">档位由 Codex 返回，眼睛亮度随选择变化。</p>
+
+          <div class="demo-studio" id="demo-studio" hidden>
+            <div class="demo-row">
+              <span class="demo-label">形态</span>
+              <div class="demo-chips" id="demo-form-chips" role="group" aria-label="演示形态"></div>
+            </div>
+            <div class="demo-row">
+              <span class="demo-label">动作</span>
+              <div class="demo-chips" id="demo-activity-chips" role="group" aria-label="演示动作状态"></div>
+            </div>
+            <div class="demo-actions-row">
+              <button type="button" class="chip-action" id="demo-pat-button">摸摸头</button>
+              <button type="button" class="chip-action" id="demo-reset-button">恢复默认</button>
+            </div>
+          </div>
         </div>
 
         <div class="companion-bottom">
@@ -133,8 +186,9 @@
       </details>
     </main>
 
-    <footer class="app-footer"><span>GPT 龙娘 · 独立创作</span><span id="transport-label">正在检查运行环境</span></footer>
+    <footer class="app-footer"><span>GPT 龙娘 · 独立创作 · v0.2.0</span><span id="transport-label">正在检查运行环境</span></footer>
   </div>
+  <script src="./dragon-state.js"></script>
   <script src="./bridge.js"></script>
   <script src="./app.js"></script>
 </body>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN" class="pet-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="dragon-http-token" content="__DRAGON_HTTP_TOKEN__">
+  <meta name="description" content="白紫龙娘陪伴小窗：同步 Codex 会话状态，并支持无额度离线演示三形态、五动作和 Max/Ultra 眼部光效。">
+  <title>龙龙 · 陪伴小窗</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body class="pet-body" data-size="md">
+  <main class="pet-shell" id="pet-shell" aria-label="龙娘陪伴小窗">
+    <div class="pet-status-bar">
+      <span class="pet-mode-pill" id="pet-mode-pill" data-mode="live">真实 · 待机</span>
+      <span class="pet-form-pill" id="pet-form-pill">呆萌态</span>
+    </div>
+
+    <div class="character-stage pet-stage" id="character-stage" data-face="idle" data-form="sleepy" data-activity="idle" data-eye-level="off">
+      <div class="stage-aura" aria-hidden="true"></div>
+      <div class="stage-ring stage-ring-outer" aria-hidden="true"></div>
+      <div class="stage-ring stage-ring-inner" aria-hidden="true"></div>
+      <span class="stage-spark spark-one" aria-hidden="true">✦</span>
+      <span class="stage-spark spark-two" aria-hidden="true">✧</span>
+      <span class="stage-spark spark-three" aria-hidden="true">·</span>
+      <div class="pat-bubble" id="pat-bubble" role="status" aria-live="polite" hidden></div>
+
+      <div class="dragon-frame pet-dragon-frame" id="dragon-frame">
+        <div class="dragon-motion-layer">
+          <div class="dragon-pat-layer" id="dragon-pat-layer">
+            <div class="dragon-tilt-layer" id="dragon-tilt-layer">
+              <div class="dragon-rig" id="dragon-rig">
+                <img class="dragon-image dragon-idle" src="../assets/dragon-idle.png" alt="白紫色 Q 版龙娘，呆呆地等待唤醒" draggable="false">
+                <img class="dragon-image dragon-awake" src="../assets/dragon-awake.png" alt="白紫色 Q 版龙娘，睁着紫色眼睛" draggable="false">
+                <div class="dragon-blush" aria-hidden="true"></div>
+                <div class="dragon-eyes" aria-hidden="true">
+                  <i class="eye eye-left"><b class="eye-star"></b></i>
+                  <i class="eye eye-right"><b class="eye-star"></b></i>
+                </div>
+                <div class="dragon-status-fx" aria-hidden="true">
+                  <span class="fx-sleepy fx-sleepy-1">z</span>
+                  <span class="fx-sleepy fx-sleepy-2">Z</span>
+                  <span class="fx-work fx-work-1">✦</span>
+                  <span class="fx-work fx-work-2">◇</span>
+                  <span class="fx-work fx-work-3">✧</span>
+                  <span class="fx-confirm">!</span>
+                  <span class="fx-done fx-done-1">✦</span>
+                  <span class="fx-done fx-done-2">★</span>
+                  <span class="fx-done fx-done-3">✧</span>
+                  <span class="fx-error">!</span>
+                </div>
+                <div class="pat-hearts" id="pat-hearts" aria-hidden="true"></div>
+                <button type="button" class="pat-zone" id="pat-zone" aria-label="摸摸龙娘的头" title="点一下摸摸龙娘的头"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="asset-placeholder" id="asset-placeholder" hidden><span>✧</span><p>形象素材暂未载入</p></div>
+      </div>
+      <div class="ground-shadow" aria-hidden="true"></div>
+      <span class="stage-caption" id="stage-caption">准备好，再唤醒我。</span>
+    </div>
+
+    <section class="pet-popover" id="pet-popover" aria-label="陪伴小窗演示控制" hidden>
+      <div class="pet-popover-header">
+        <strong id="pet-popover-title">外观演示面板</strong>
+        <button type="button" class="chip-action" id="pet-mode-toggle">切回真实状态</button>
+      </div>
+      <div class="demo-row">
+        <span class="demo-label">档位</span>
+        <div class="demo-chips" id="pet-effort-chips" role="group" aria-label="陪伴小窗档位"></div>
+      </div>
+      <div class="demo-row">
+        <span class="demo-label">形态</span>
+        <div class="demo-chips" id="pet-form-chips" role="group" aria-label="陪伴小窗形态"></div>
+      </div>
+      <div class="demo-row">
+        <span class="demo-label">动作</span>
+        <div class="demo-chips" id="pet-activity-chips" role="group" aria-label="陪伴小窗动作"></div>
+      </div>
+      <p class="pet-popover-note" id="pet-popover-note">外观演示独立保存，不会改动真实 Codex 任务设置。</p>
+    </section>
+
+    <nav class="pet-dock" aria-label="陪伴小窗快捷操作">
+      <button type="button" class="pet-dock-btn" id="pet-pat-btn" title="摸摸头">摸头</button>
+      <button type="button" class="pet-dock-btn" id="pet-drawer-btn" aria-expanded="false" aria-controls="pet-popover">演示</button>
+      <button type="button" class="pet-dock-btn" id="pet-size-btn" title="切换龙娘显示尺寸">中号</button>
+      <button type="button" class="pet-dock-btn" id="pet-bg-btn" title="切换透明绿幕或柔和底色">柔底</button>
+      <a class="pet-dock-btn" id="pet-console-link" href="/" title="返回 Codex 控制台">控制台</a>
+    </nav>
+  </main>
+  <script src="./dragon-state.js"></script>
+  <script src="./bridge.js"></script>
+  <script src="./pet.js"></script>
+</body>
+</html>

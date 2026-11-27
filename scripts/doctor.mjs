@@ -101,7 +101,7 @@ export async function inspectPackage(root = packageRoot) {
       add('本机启动器', await regularFile(join(root, server.command)), server.command);
     }
   } catch (error) { add('MCP 清单', false, error.message); }
-  for (const path of ['server.mjs', 'src/app-server.mjs', 'src/service.mjs', 'dist/panel.html', 'scripts/build-ui.mjs', 'scripts/install.mjs']) {
+  for (const path of ['server.mjs', 'src/app-server.mjs', 'src/service.mjs', 'ui/dragon-state.js', 'dist/panel.html', 'dist/pet.html', 'scripts/build-ui.mjs', 'scripts/install.mjs', 'scripts/pet.ps1']) {
     add(path, await regularFile(join(root, path)), '应随安装包提供');
   }
   return checks;

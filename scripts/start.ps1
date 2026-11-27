@@ -3,18 +3,25 @@ param(
     [ValidateRange(0, 65535)]
     [int]$Port = 0,
     [string]$CodexPath,
-    [string]$NodePath
+    [string]$NodePath,
+    [switch]$Demo,
+    [switch]$Pet,
+    [switch]$PetOnly
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 try {
+    $packageRoot = Split-Path -Parent $PSScriptRoot
+    if ($PetOnly) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File (Join-Path $PSScriptRoot 'pet.ps1') -Demo
+        exit $LASTEXITCODE
+    }
     if ([string]::IsNullOrWhiteSpace($NodePath)) {
         $NodePath = (Get-Command node -CommandType Application -ErrorAction Stop).Source
     }
     $nodeExecutable = (Resolve-Path -LiteralPath $NodePath -ErrorAction Stop).Path
-    $packageRoot = Split-Path -Parent $PSScriptRoot
     if ($CodexPath) {
         $env:CODEX_DRAGON_CODEX_BIN = $CodexPath
     } elseif (-not $env:CODEX_DRAGON_CODEX_BIN) {
@@ -28,12 +35,17 @@ try {
             }
         }
     }
-    if (-not (Test-Path -LiteralPath (Join-Path $packageRoot 'dist/panel.html'))) {
+    if (-not (Test-Path -LiteralPath (Join-Path $packageRoot 'dist/panel.html')) -or -not (Test-Path -LiteralPath (Join-Path $packageRoot 'dist/pet.html'))) {
         & $nodeExecutable (Join-Path $PSScriptRoot 'build-ui.mjs')
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
-    Write-Host 'Starting local browser panel. Open the URL printed below. Press Ctrl+C to stop.'
-    & $nodeExecutable (Join-Path $packageRoot 'server.mjs') '--http' '--port' ([string]$Port)
+    if ($Pet) {
+        Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', (Join-Path $PSScriptRoot 'pet.ps1'), '-Demo')
+    }
+    $serverArgs = @((Join-Path $packageRoot 'server.mjs'), '--http', '--port', ([string]$Port))
+    if ($Demo) { $serverArgs += '--demo' }
+    Write-Host 'Starting local browser panel & companion pet endpoints. Open the URL printed below. Press Ctrl+C to stop.'
+    & $nodeExecutable @serverArgs
     exit $LASTEXITCODE
 } catch {
     Write-Error $_

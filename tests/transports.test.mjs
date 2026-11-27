@@ -89,3 +89,66 @@ test('HTTP listener requires a capability token and rejects hostile origin / hos
   assert.equal((await fetch(transport.url + 'api/action', { method: 'POST', headers, body: '{bad' })).status, 400);
   assert.equal((await fetch(transport.url + 'api/action', { method: 'POST', headers, body: JSON.stringify({ action: 'shell', args: { command: 'bad' } }) })).status, 400);
 });
+
+test('HTTP listener on 0.0.0.0 supports proxied host/iframe while still enforcing token and origin checks', async (t) => {
+  const service = serviceFixture();
+  const token = 'b'.repeat(64);
+  const transport = await startHttp({ service, host: '0.0.0.0', token, loadPanel: async () => '<meta name="dragon-http-token" content="__DRAGON_HTTP_TOKEN__">' });
+  t.after(() => transport.close());
+  const home = await fetch(transport.url);
+  assert.equal(home.status, 200);
+  assert.equal(home.headers.get('x-frame-options'), null);
+  assert.ok(!String(home.headers.get('content-security-policy') || '').includes('frame-ancestors'));
+  assert.equal((await fetch(transport.url + 'api/status')).status, 403);
+  const headers = { 'X-Dragon-Token': token, 'Content-Type': 'application/json' };
+  const status = await fetch(transport.url + 'api/status', { headers });
+  assert.equal(status.status, 200);
+  const proxied = await fetch(transport.url + 'api/action', {
+    method: 'POST',
+    headers: { ...headers, 'X-Forwarded-Host': 'preview.example.run.app', Origin: 'https://preview.example.run.app' },
+    body: JSON.stringify({ action: 'connect' }),
+  });
+  assert.equal(proxied.status, 200);
+  assert.deepEqual(service.calls, ['initialize']);
+  const hostile = await fetch(transport.url + 'api/action', {
+    method: 'POST',
+    headers: { ...headers, Origin: 'https://untrusted.example' },
+    body: JSON.stringify({ action: 'start', args: {} }),
+  });
+  assert.equal(hostile.status, 403);
+});
+
+test('HTTP listener serves /pet companion view and token-protected /api/demo without triggering Codex tasks', async (t) => {
+  const service = serviceFixture();
+  const token = 'c'.repeat(64);
+  const transport = await startHttp({
+    service,
+    token,
+    initialDemo: true,
+    loadPanel: async () => '<html>panel __DRAGON_HTTP_TOKEN__</html>',
+    loadPet: async () => '<html>pet __DRAGON_HTTP_TOKEN__</html>',
+  });
+  t.after(() => transport.close());
+  const petPage = await fetch(transport.petUrl);
+  assert.equal(petPage.status, 200);
+  const petBody = await petPage.text();
+  assert.ok(petBody.includes('pet ' + token));
+  assert.equal((await fetch(transport.url + 'api/demo')).status, 403);
+  const headers = { 'X-Dragon-Token': token, 'Content-Type': 'application/json' };
+  const initial = await (await fetch(transport.url + 'api/demo', { headers })).json();
+  assert.equal(initial.active, true);
+  const updated = await fetch(transport.url + 'api/demo', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ active: true, form: 'awakened', effortIndex: 4, activity: 'completed', patCount: 2 }),
+  });
+  assert.equal(updated.status, 200);
+  const payload = await updated.json();
+  assert.equal(payload.form, 'awakened');
+  assert.equal(payload.effortIndex, 4);
+  assert.equal(payload.activity, 'completed');
+  assert.equal(payload.patCount, 2);
+  assert.deepEqual(service.calls, [], 'demo sync must never invoke Codex service actions');
+});
+
+

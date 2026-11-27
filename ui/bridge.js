@@ -61,7 +61,7 @@
       this.initPromise = (async () => {
         const response = await this.request("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "gpt-dragon-codex", version: "0.1.0-preview.1" },
+          appInfo: { name: "gpt-dragon-codex", version: "0.2.0-preview.1" },
           appCapabilities: {}
         }, 15000);
         if (!response || !response.protocolVersion) throw new Error("宿主没有完成应用握手，当前仅能预览外观。");
@@ -147,6 +147,35 @@
         if (error instanceof TypeError) throw new Error("无法访问本地服务，请确认插件仍在运行。");
         throw error;
       } finally { clearTimeout(timeout); }
+    }
+
+    async getDemo() {
+      if (this.mode !== "http" || !this.token || this.closed) return null;
+      try {
+        const response = await fetch("/api/demo", {
+          method: "GET",
+          headers: { "X-Dragon-Token": this.token },
+          cache: "no-store",
+          credentials: "same-origin"
+        });
+        if (!response.ok) return null;
+        return await response.json();
+      } catch (_) { return null; }
+    }
+
+    async setDemo(patch) {
+      if (this.mode !== "http" || !this.token || this.closed) return null;
+      try {
+        const response = await fetch("/api/demo", {
+          method: "POST",
+          headers: { "X-Dragon-Token": this.token, "Content-Type": "application/json" },
+          body: JSON.stringify(patch || {}),
+          cache: "no-store",
+          credentials: "same-origin"
+        });
+        if (!response.ok) return null;
+        return await response.json();
+      } catch (_) { return null; }
     }
 
     resize(height) {

@@ -1,14 +1,17 @@
 {
   "name": "gpt-dragon-codex",
-  "version": "0.1.0-preview.1",
+  "version": "0.2.0-preview.1",
   "private": true,
-  "description": "Local Codex MCP app with a white-and-lavender dragon character panel",
+  "description": "Local Codex MCP app with a white-and-lavender dragon character panel and desktop companion pet",
   "type": "module",
   "engines": { "node": ">=20.0.0" },
   "scripts": {
+    "dev": "node scripts/build-ui.mjs && node server.mjs --http --port 3000 --host 0.0.0.0",
+    "demo": "node scripts/build-ui.mjs && node server.mjs --http --port 3000 --host 0.0.0.0 --demo",
     "build": "node scripts/build-ui.mjs",
-    "start": "node server.mjs --http",
+    "start": "node scripts/build-ui.mjs && node server.mjs --http --port 3000 --host 0.0.0.0",
+    "lint": "node --check server.mjs && node --check src/service.mjs && node --check src/app-server.mjs && node --check scripts/build-ui.mjs && node --check ui/dragon-state.js && node --check ui/bridge.js && node --check ui/app.js && node --check ui/pet.js",
     "doctor": "node scripts/doctor.mjs",
-    "test": "node --test tests/app-server.test.mjs tests/service.test.mjs tests/transports.test.mjs"
+    "test": "node --test tests/dragon-state.test.mjs tests/app-server.test.mjs tests/service.test.mjs tests/transports.test.mjs"
   }
 }

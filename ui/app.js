@@ -1,39 +1,111 @@
 (function () {
   "use strict";
 
+  const DragonState = window.DragonState;
+  const STORAGE_KEY = "gpt-dragon-demo-v2";
   const $ = id => document.getElementById(id);
   const elements = {
     notice: $("notice"), noticeText: $("notice-text"), connection: $("connection-state"), connectionLabel: $("connection-label"),
-    previewBadge: $("preview-badge"), sessionBadge: $("session-badge"), stage: $("character-stage"), caption: $("stage-caption"),
-    effortContext: $("effort-context"), nextTurn: $("next-turn-label"), effortLabel: $("effort-label"), effortCode: $("effort-code"),
-    modelCaption: $("model-caption"), slider: $("effort-slider"), sliderFill: $("slider-fill"), ticks: $("effort-ticks"),
-    effortDescription: $("effort-description"), companionHint: $("companion-hint"), previewToggle: $("preview-toggle"),
-    connectButton: $("connect-button"), connectTitle: $("connect-title"), connectDescription: $("connect-description"), model: $("model-select"),
-    cwd: $("cwd-input"), prompt: $("prompt-input"), promptCount: $("prompt-count"), promptNote: $("prompt-note"),
-    newThread: $("new-thread"), start: $("start-button"), startLabel: $("start-button-label"), stop: $("stop-button"),
-    taskStatus: $("task-status"), approvals: $("approvals"), output: $("output-log"), emptyOutput: $("empty-output"),
-    outputState: $("output-state"), refresh: $("refresh-button"), sessionMeta: $("session-meta"), lastUpdated: $("last-updated"),
-    transportLabel: $("transport-label"), scopeNote: $("scope-note"), workbench: $("workbench")
+    formBadge: $("form-badge"), previewBadge: $("preview-badge"), sessionBadge: $("session-badge"), stage: $("character-stage"),
+    caption: $("stage-caption"), patBubble: $("pat-bubble"), patLayer: $("dragon-pat-layer"), patZone: $("pat-zone"),
+    patHearts: $("pat-hearts"), openPetLink: $("open-pet-link"), effortContext: $("effort-context"), nextTurn: $("next-turn-label"),
+    effortLabel: $("effort-label"), effortCode: $("effort-code"), modelCaption: $("model-caption"), slider: $("effort-slider"),
+    sliderFill: $("slider-fill"), ticks: $("effort-ticks"), effortDescription: $("effort-description"), demoStudio: $("demo-studio"),
+    demoFormChips: $("demo-form-chips"), demoActivityChips: $("demo-activity-chips"), demoPatButton: $("demo-pat-button"),
+    demoResetButton: $("demo-reset-button"), companionHint: $("companion-hint"), previewToggle: $("preview-toggle"),
+    connectButton: $("connect-button"), connectTitle: $("connect-title"), connectDescription: $("connect-description"),
+    model: $("model-select"), cwd: $("cwd-input"), prompt: $("prompt-input"), promptCount: $("prompt-count"),
+    promptNote: $("prompt-note"), newThread: $("new-thread"), start: $("start-button"), startLabel: $("start-button-label"),
+    stop: $("stop-button"), taskStatus: $("task-status"), approvals: $("approvals"), output: $("output-log"),
+    emptyOutput: $("empty-output"), outputState: $("output-state"), refresh: $("refresh-button"), sessionMeta: $("session-meta"),
+    lastUpdated: $("last-updated"), transportLabel: $("transport-label"), scopeNote: $("scope-note"), workbench: $("workbench")
   };
 
-  const PREVIEW_LEVELS = [
-    { value: "sleepy", label: "轻度", description: "外观演示：还没睡醒的小龙。" },
-    { value: "drowsy", label: "较低", description: "外观演示：正在慢慢醒过来。" },
-    { value: "awake", label: "中等", description: "外观演示：清醒，准备接住你的想法。" },
-    { value: "max", label: "Max", description: "外观演示：双眼亮起，进入 Max 状态。" },
-    { value: "ultra", label: "Ultra", description: "外观演示：光芒爆发，赛博大脑完全唤醒。" }
-  ];
+  const PREVIEW_LEVELS = DragonState.PREVIEW_LEVELS;
+  const FORMS = DragonState.FORMS;
+  const DEMO_ACTIVITIES = DragonState.DEMO_ACTIVITIES;
   const EFFORT_LABELS = { none: "关闭", minimal: "轻度", low: "较低", medium: "中等", high: "较高", xhigh: "极高", max: "Max", ultra: "Ultra" };
   const STATUS_LABELS = { idle: "尚未运行", running: "正在工作", needs_input: "等你处理", completed: "已完成", interrupted: "已停止", failed: "运行失败" };
+  const FORM_BADGE_LABELS = { sleepy: "呆萌态", awake: "清醒态", awakened: "觉醒态" };
   const ACTIVE_STATUSES = new Set(["running", "needs_input"]);
+
+  function loadStoredDemo() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return DragonState.normalizeDemoState(JSON.parse(raw));
+    } catch (_) { /* Storage may be disabled in sandboxed host iframes. */ }
+    return DragonState.normalizeDemoState({ active: false, form: "auto", effortIndex: 1, activity: "idle", patCount: 0 });
+  }
+
+  function saveStoredDemo(demo) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(demo)); } catch (_) { /* ignore */ }
+  }
+
+  const query = new URLSearchParams(location.search);
+  const storedDemo = loadStoredDemo();
   const state = {
-    snapshot: null, models: [], draft: { model: "", effort: "" }, previewIndex: 1, preview: false,
-    busy: "", ready: false, transportError: "", refreshing: false, panelVisible: true, pollTimer: null, lastMessageSignature: "",
-    lastApprovalSignature: "", lastModelSignature: "", lastTickSignature: "", lastServerError: "", pendingApprovals: new Set(), manualTheme: false
+    snapshot: null, models: [], draft: { model: "", effort: "" },
+    previewIndex: storedDemo.effortIndex,
+    demoForm: storedDemo.form,
+    demoActivity: storedDemo.activity,
+    patCount: storedDemo.patCount,
+    preview: false,
+    busy: "", ready: false, transportError: "", refreshing: false, panelVisible: true, pollTimer: null,
+    lastMessageSignature: "", lastApprovalSignature: "", lastModelSignature: "", lastTickSignature: "",
+    lastServerError: "", pendingApprovals: new Set(), manualTheme: false,
+    patBubbleTimer: null, patAnimTimer: null, currentForm: "sleepy"
   };
 
   const bridge = new window.DragonBridge({ onSnapshot: applySnapshot, onHostContext: applyHostContext });
-  state.preview = bridge.mode === "preview";
+  const forceDemoFromQuery = query.get("demo") === "1" || query.get("preview") === "1";
+  state.preview = bridge.mode === "preview" || forceDemoFromQuery;
+  if (bridge.mode === "preview" && elements.openPetLink) {
+    elements.openPetLink.href = "./pet.html";
+  } else if (elements.openPetLink) {
+    elements.openPetLink.href = state.preview ? "/pet?demo=1" : "/pet";
+  }
+
+  const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("gpt-dragon-sync") : null;
+
+  function currentDemoPayload() {
+    return DragonState.normalizeDemoState({
+      active: state.preview,
+      form: state.demoForm,
+      effortIndex: state.previewIndex,
+      activity: state.demoActivity,
+      patCount: state.patCount
+    });
+  }
+
+  function persistAndBroadcastDemo() {
+    const payload = currentDemoPayload();
+    saveStoredDemo(payload);
+    if (elements.openPetLink && bridge.mode !== "preview") {
+      elements.openPetLink.href = payload.active ? "/pet?demo=1" : "/pet";
+    }
+    try { syncChannel?.postMessage({ type: "demo", payload }); } catch (_) { /* ignore */ }
+    if (bridge.mode === "http" && state.ready) void bridge.setDemo(payload);
+  }
+
+  function applyIncomingDemo(raw) {
+    if (!raw || typeof raw !== "object") return;
+    const normalized = DragonState.normalizeDemoState(raw, currentDemoPayload());
+    const patIncreased = normalized.patCount > state.patCount;
+    state.preview = bridge.mode === "preview" ? true : normalized.active;
+    state.demoForm = normalized.form;
+    state.previewIndex = normalized.effortIndex;
+    state.demoActivity = normalized.activity;
+    state.patCount = normalized.patCount;
+    saveStoredDemo(normalized);
+    render();
+    if (patIncreased) playPatEffects(false);
+  }
+
+  if (syncChannel) {
+    syncChannel.onmessage = event => {
+      if (event?.data?.type === "demo") applyIncomingDemo(event.data.payload);
+    };
+  }
 
   function showNotice(message) {
     elements.noticeText.textContent = message || "请求未能完成。";
@@ -103,29 +175,72 @@
     if (!state.manualTheme && (context.theme === "light" || context.theme === "dark")) document.documentElement.dataset.theme = context.theme;
   }
 
+  function buildDemoStudioChips() {
+    const formFrag = document.createDocumentFragment();
+    for (const form of FORMS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "demo-chip";
+      btn.dataset.form = form.id;
+      btn.textContent = form.label;
+      btn.title = form.description;
+      btn.addEventListener("click", () => {
+        state.demoForm = form.id;
+        render();
+        persistAndBroadcastDemo();
+      });
+      formFrag.append(btn);
+    }
+    elements.demoFormChips.replaceChildren(formFrag);
+
+    const actFrag = document.createDocumentFragment();
+    for (const act of DEMO_ACTIVITIES) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "demo-chip";
+      btn.dataset.activity = act.id;
+      btn.textContent = act.label;
+      btn.addEventListener("click", () => {
+        state.demoActivity = act.id;
+        render();
+        persistAndBroadcastDemo();
+      });
+      actFrag.append(btn);
+    }
+    elements.demoActivityChips.replaceChildren(actFrag);
+  }
+
+  function renderDemoStudio() {
+    elements.demoStudio.hidden = !state.preview;
+    for (const btn of elements.demoFormChips.children) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.form === state.demoForm));
+    }
+    for (const btn of elements.demoActivityChips.children) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.activity === state.demoActivity));
+    }
+  }
+
   function renderConnection() {
     const connected = isConnected();
     const modePreview = bridge.mode === "preview";
     const connecting = state.busy === "connect" || (!state.ready && bridge.mode === "mcp" && !state.transportError);
     elements.connection.dataset.state = connecting ? "connecting" : state.transportError ? "error" : connectionValue();
-    elements.connectionLabel.textContent = modePreview ? "本地外观预览" : connecting ? "正在连接" : state.transportError ? "连接不可用" : connected ? "Codex 已连接" : connectionValue() === "error" ? "Codex 连接失败" : "Codex 未连接";
+    elements.connectionLabel.textContent = modePreview ? "本地外观演示" : connecting ? "正在连接" : state.transportError ? "连接不可用" : connected ? "Codex 已连接" : connectionValue() === "error" ? "Codex 连接失败" : "Codex 未连接";
     elements.previewBadge.hidden = !state.preview;
     elements.sessionBadge.hidden = !connected || state.preview;
     elements.connectButton.disabled = modePreview || Boolean(state.busy) || (!state.ready && !state.transportError);
     elements.connectButton.querySelector("span").textContent = state.busy === "connect" ? "连接中" : connected ? "重连" : "连接";
     const needsLogin = state.snapshot?.auth?.status === "required";
-    elements.connectTitle.textContent = modePreview ? "现在是外观预览" : needsLogin ? "需要登录 Codex" : connected ? "本机 Codex 已连接" : "连接本机 Codex";
-    elements.connectDescription.textContent = modePreview ? "从插件打开面板后，可运行真实任务。" : needsLogin ? "请先在本机完成 Codex 登录，然后重新连接。" : connected ? "使用 Codex 返回的模型和推理档位。" : "读取可用模型后，就能开始任务。";
+    elements.connectTitle.textContent = modePreview ? "现在是离线外观演示" : needsLogin ? "需要登录 Codex" : connected ? "本机 Codex 已连接" : "连接本机 Codex";
+    elements.connectDescription.textContent = modePreview ? "无额度也可完整测试形态、动作和 Max / Ultra 发光；从服务启动后可运行真实任务。" : needsLogin ? "请先在本机完成 Codex 登录，然后重新连接。" : connected ? "使用 Codex 返回的模型和推理档位。" : "读取可用模型后，就能开始任务；不连接也可点下方「试试外观」。";
     elements.previewToggle.hidden = modePreview;
-    elements.previewToggle.textContent = state.preview ? "返回任务档位" : "试试外观";
-    elements.transportLabel.textContent = bridge.mode === "preview" ? "外观预览 · 不运行模型" : bridge.mode === "mcp" ? "Codex 插件面板" : "本地连接";
-    elements.companionHint.textContent = state.preview ? "预览只改变外观，不会改动任务设置。" : "眼睛亮度对应所选档位。";
+    elements.previewToggle.textContent = state.preview ? "返回真实状态" : "试试外观";
+    elements.transportLabel.textContent = bridge.mode === "preview" ? "离线外观演示 · 不消耗额度" : bridge.mode === "mcp" ? "Codex 插件面板" : "本地连接";
+    elements.companionHint.textContent = state.preview ? "演示只改变外观，不会改动真实任务设置。点龙娘头顶可摸头。" : "眼睛亮度与动作对应真实会话状态。点龙娘头顶可摸头。";
     const rawStatus = state.snapshot?.status || "idle";
     const status = ACTIVE_STATUSES.has(rawStatus) && !connected ? "unknown" : rawStatus;
     elements.taskStatus.dataset.state = status;
     elements.taskStatus.textContent = status === "unknown" ? "状态待确认" : STATUS_LABELS[status] || String(status);
-    elements.stage.dataset.activity = state.preview ? "idle" : status;
-    elements.caption.textContent = state.preview ? "拖一下滑块，叫醒这只小龙。" : status === "unknown" ? "连接中断，正在等真实状态。" : status === "running" ? "在做了，给我一点点时间。" : status === "needs_input" ? "这里，需要你看一眼。" : status === "completed" ? "做好了，来看看。" : status === "failed" ? "遇到了问题，我们一起看看。" : status === "interrupted" ? "已经停下，等你的下一句话。" : "准备好，再唤醒我。";
   }
 
   function renderModels() {
@@ -154,16 +269,31 @@
     const selected = levels[index];
     const enabled = state.preview || (isConnected() && Boolean(model) && levels.length > 0);
     const progress = levels.length > 1 ? index / (levels.length - 1) : 0;
-    elements.effortContext.textContent = state.preview ? "外观预览" : "待发送档位";
+    const rawStatus = state.snapshot?.status || "idle";
+    const liveStatus = ACTIVE_STATUSES.has(rawStatus) && !isConnected() ? "unknown" : rawStatus;
+
+    const visual = DragonState.resolveDragonVisual({
+      preview: state.preview,
+      demoForm: state.demoForm,
+      demoActivity: state.demoActivity,
+      liveActivity: liveStatus,
+      selectedValue: selected?.value || "",
+      progress,
+      connected: isConnected()
+    });
+    state.currentForm = visual.form;
+
+    elements.effortContext.textContent = state.preview ? "外观演示（不消耗额度）" : "待发送档位";
     elements.nextTurn.hidden = state.preview || !isConnected() || !model;
     elements.effortLabel.textContent = selected?.label || (model ? "模型默认" : "等待连接");
     elements.effortCode.textContent = !state.preview && selected && selected.label !== selected.value ? selected.value : "";
-    elements.modelCaption.textContent = state.preview ? "只演示表情 · 与真实推理设置分开" : model ? model.displayName || model.model || model.id : "连接后读取真实模型与可用档位";
+    elements.modelCaption.textContent = state.preview ? "只演示表情与动作 · 与真实推理设置完全隔离" : model ? model.displayName || model.model || model.id : "连接后读取真实模型与可用档位";
     elements.slider.max = String(Math.max(1, levels.length - 1));
     elements.slider.value = String(index);
     elements.slider.disabled = !enabled || levels.length < 2;
-    elements.slider.setAttribute("aria-valuetext", selected ? selected.label + (state.preview ? "，外观预览" : "，下一轮生效") : "暂无可用档位");
+    elements.slider.setAttribute("aria-valuetext", selected ? selected.label + (state.preview ? "，外观演示" : "，下一轮生效") : "暂无可用档位");
     elements.sliderFill.style.width = "calc(" + (progress * 100).toFixed(2) + "% + " + (13 - progress * 13).toFixed(2) + "px)";
+
     const tickSignature = JSON.stringify([state.preview, levels, enabled]);
     if (tickSignature !== state.lastTickSignature) {
       const ticks = document.createDocumentFragment();
@@ -178,21 +308,34 @@
     }
     [...elements.ticks.children].forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
     elements.effortDescription.textContent = state.preview ? selected.description : !isConnected() ? "档位由 Codex 返回，眼睛亮度随选择变化。" : !levels.length ? "这个模型未提供可选档位，将使用模型默认设置。" : isActive() ? "当前任务保持原设置；新选择用于下一轮发送。" : "发送任务时使用此档位，不改变其他 Codex 聊天。";
-    // Max and Ultra have distinct appearances even when the model's list ends at Max.
-    const namedEyeLevel = selected?.value === "ultra" ? "ultra" : selected?.value === "max" ? "max" : null;
-    const eyeIntensity = namedEyeLevel === "ultra" ? 1 : namedEyeLevel === "max" ? .85 : progress < .6 ? 0 : Math.pow((progress - .6) / .4, 1.5);
-    elements.stage.dataset.face = progress < .35 && eyeIntensity === 0 ? "idle" : "awake";
-    elements.stage.dataset.eyeLevel = eyeIntensity > 0 ? namedEyeLevel || "max" : "off";
-    elements.stage.style.setProperty("--eye-intensity", eyeIntensity.toFixed(3));
-    elements.stage.style.setProperty("--stage-energy", progress.toFixed(3));
+
+    elements.stage.dataset.face = visual.face;
+    elements.stage.dataset.form = visual.form;
+    elements.stage.dataset.activity = visual.activity;
+    elements.stage.dataset.eyeLevel = visual.eyeLevel;
+    elements.stage.style.setProperty("--eye-intensity", visual.eyeIntensity.toFixed(3));
+    elements.stage.style.setProperty("--stage-energy", visual.stageEnergy.toFixed(3));
+    elements.formBadge.textContent = FORM_BADGE_LABELS[visual.form] || "清醒态";
+
+    if (state.preview) {
+      const actInfo = DEMO_ACTIVITIES.find(item => item.id === visual.activity);
+      elements.caption.textContent = actInfo ? actInfo.caption : "拖一下滑块，叫醒这只小龙。";
+    } else {
+      elements.caption.textContent = liveStatus === "unknown" ? "连接中断，正在等真实状态。" : liveStatus === "running" ? "在做了，给我一点点时间。" : liveStatus === "needs_input" ? "这里，需要你看一眼。" : liveStatus === "completed" ? "做好了，来看看。" : liveStatus === "failed" ? "遇到了问题，我们一起看看。" : liveStatus === "interrupted" ? "已经停下，等你的下一句话。" : "准备好，再唤醒我。";
+    }
   }
 
   function selectEffort(index) {
     const levels = state.preview ? PREVIEW_LEVELS : effortsFor(currentModel());
     if (!Number.isInteger(index) || index < 0 || index >= levels.length) return;
-    if (state.preview) state.previewIndex = index;
-    else if (isConnected()) state.draft.effort = levels[index].value;
-    renderEffort(); renderControls();
+    if (state.preview) {
+      state.previewIndex = index;
+      persistAndBroadcastDemo();
+    } else if (isConnected()) {
+      state.draft.effort = levels[index].value;
+    }
+    renderEffort();
+    renderControls();
   }
 
   function isAbsolutePath(value) { return value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(value) || /^\\\\[^\\]+\\[^\\]+/.test(value); }
@@ -200,7 +343,7 @@
   function renderControls() {
     const active = isActive();
     elements.start.disabled = !state.ready || !isConnected() || state.snapshot?.auth?.status === "required" || state.preview || !currentModel() || active || Boolean(state.busy) || !elements.prompt.value.trim() || !isAbsolutePath(elements.cwd.value.trim());
-    elements.startLabel.textContent = state.busy === "start" ? "正在提交" : state.preview ? "预览中" : "开始任务";
+    elements.startLabel.textContent = state.busy === "start" ? "正在提交" : state.preview ? "演示中" : "开始任务";
     elements.stop.hidden = !active;
     elements.stop.disabled = state.busy === "interrupt" || !isConnected();
     elements.prompt.disabled = state.busy === "start";
@@ -208,7 +351,7 @@
     elements.newThread.disabled = active || Boolean(state.busy);
     elements.refresh.disabled = bridge.mode === "preview" || !state.ready || state.refreshing;
     elements.promptCount.textContent = String(elements.prompt.value.length);
-    elements.promptNote.textContent = state.preview ? "当前仅预览外观，提交已停用" : active ? "可以准备下一条；本轮结束后再发送" : "发送时使用上方所选模型与档位";
+    elements.promptNote.textContent = state.preview ? "当前仅演示外观，真实任务提交已停用" : active ? "可以准备下一条；本轮结束后再发送" : "发送时使用上方所选模型与档位";
   }
 
   function renderMessages() {
@@ -268,7 +411,101 @@
     state.lastApprovalSignature = signature;
   }
 
-  function render() { renderConnection(); renderModels(); renderEffort(); renderControls(); renderMessages(); renderApprovals(); }
+  function render() {
+    renderConnection();
+    renderModels();
+    renderEffort();
+    renderDemoStudio();
+    renderControls();
+    renderMessages();
+    renderApprovals();
+  }
+
+  /* Head-pat interaction (works in both live and demo modes, zero Codex side effect) */
+  function spawnPatHearts() {
+    const glyphs = ["♡", "✦", "✧"];
+    for (let i = 0; i < 3; i++) {
+      const heart = document.createElement("span");
+      heart.className = "pat-heart";
+      heart.textContent = glyphs[(state.patCount + i) % glyphs.length];
+      heart.style.left = (38 + i * 12 + (Math.random() * 6 - 3)).toFixed(1) + "%";
+      heart.style.top = (16 + (i % 2) * 5) + "%";
+      heart.style.animationDelay = (i * 0.08) + "s";
+      elements.patHearts.append(heart);
+      setTimeout(() => heart.remove(), 1100);
+    }
+  }
+
+  function playPatEffects(shouldBroadcast = true) {
+    elements.patLayer.classList.remove("is-patted");
+    void elements.patLayer.offsetWidth;
+    elements.patLayer.classList.add("is-patted");
+    clearTimeout(state.patAnimTimer);
+    state.patAnimTimer = setTimeout(() => elements.patLayer.classList.remove("is-patted"), 620);
+    spawnPatHearts();
+    elements.patBubble.textContent = DragonState.nextPatMessage(state.currentForm, state.patCount);
+    elements.patBubble.hidden = false;
+    clearTimeout(state.patBubbleTimer);
+    state.patBubbleTimer = setTimeout(() => { elements.patBubble.hidden = true; }, 3600);
+    if (shouldBroadcast) {
+      state.patCount += 1;
+      persistAndBroadcastDemo();
+    }
+  }
+
+  /* Lightweight damped pointer follow (sleeps at 0% CPU when pointer stops moving) */
+  function initPointerFollow() {
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+    const current = { tiltDeg: 0, shiftX: 0, shiftY: 0, eyeShiftX: 0, eyeShiftY: 0 };
+    const target = { tiltDeg: 0, shiftX: 0, shiftY: 0, eyeShiftX: 0, eyeShiftY: 0 };
+    let rafId = 0;
+
+    function applyStyles() {
+      elements.stage.style.setProperty("--tilt-deg", current.tiltDeg.toFixed(2) + "deg");
+      elements.stage.style.setProperty("--shift-x", current.shiftX.toFixed(2) + "px");
+      elements.stage.style.setProperty("--shift-y", current.shiftY.toFixed(2) + "px");
+      elements.stage.style.setProperty("--eye-shift-x", current.eyeShiftX.toFixed(2) + "%");
+      elements.stage.style.setProperty("--eye-shift-y", current.eyeShiftY.toFixed(2) + "%");
+    }
+
+    function tick() {
+      rafId = 0;
+      let moving = false;
+      for (const key of Object.keys(current)) {
+        const diff = target[key] - current[key];
+        if (Math.abs(diff) > 0.015) {
+          current[key] += diff * 0.16;
+          moving = true;
+        } else {
+          current[key] = target[key];
+        }
+      }
+      applyStyles();
+      if (moving && !document.hidden) rafId = requestAnimationFrame(tick);
+    }
+
+    function schedule() {
+      if (!rafId && !document.hidden) rafId = requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("pointermove", event => {
+      if (reduced?.matches || document.hidden) return;
+      const rect = elements.stage.getBoundingClientRect();
+      const next = DragonState.resolvePointerOffset({
+        clientX: event.clientX,
+        clientY: event.clientY,
+        rect,
+        reducedMotion: Boolean(reduced?.matches)
+      });
+      Object.assign(target, next);
+      schedule();
+    }, { passive: true });
+
+    window.addEventListener("pointerleave", () => {
+      Object.assign(target, { tiltDeg: 0, shiftX: 0, shiftY: 0, eyeShiftX: 0, eyeShiftY: 0 });
+      schedule();
+    });
+  }
 
   async function refresh(options) {
     if (state.refreshing || bridge.mode === "preview" || !state.ready || bridge.closed) return;
@@ -298,7 +535,7 @@
       const result = await bridge.call("connect", {}, { timeout: 45000 }); applySnapshot(result);
       const models = await bridge.call("models", {}, { timeout: 15000 }); setModels(models);
       await refresh({ showError: true });
-      if (isConnected()) state.preview = false;
+      if (isConnected()) { state.preview = false; persistAndBroadcastDemo(); }
       if (state.snapshot?.error) showNotice(typeof state.snapshot.error === "string" ? state.snapshot.error : state.snapshot.error.message || "Codex 返回了错误。");
     } catch (error) { showNotice(error.message); await refresh(); }
     finally { state.busy = ""; render(); schedulePoll(); }
@@ -337,9 +574,21 @@
     finally { state.pendingApprovals.delete(requestId); renderApprovals(); }
   }
 
+  buildDemoStudioChips();
+  initPointerFollow();
+
   elements.slider.addEventListener("input", () => selectEffort(Number(elements.slider.value)));
   elements.model.addEventListener("change", () => { state.draft.model = elements.model.value; state.draft.effort = ""; syncModelSelection(); renderEffort(); renderControls(); });
-  elements.previewToggle.addEventListener("click", () => { state.preview = !state.preview; render(); });
+  elements.previewToggle.addEventListener("click", () => { state.preview = !state.preview; render(); persistAndBroadcastDemo(); });
+  elements.patZone.addEventListener("click", () => playPatEffects(true));
+  elements.demoPatButton.addEventListener("click", () => playPatEffects(true));
+  elements.demoResetButton.addEventListener("click", () => {
+    state.demoForm = "auto";
+    state.demoActivity = "idle";
+    state.previewIndex = 1;
+    render();
+    persistAndBroadcastDemo();
+  });
   elements.prompt.addEventListener("input", renderControls);
   elements.cwd.addEventListener("input", renderControls);
   elements.connectButton.addEventListener("click", connect);
@@ -359,7 +608,7 @@
     if (image.complete && image.naturalWidth === 0) $("asset-placeholder").hidden = false;
   }
   document.addEventListener("visibilitychange", () => { clearTimeout(state.pollTimer); if (!document.hidden && state.panelVisible) { refresh(); schedulePoll(); } });
-  window.addEventListener("pagehide", () => { clearTimeout(state.pollTimer); bridge.destroy(); });
+  window.addEventListener("pagehide", () => { clearTimeout(state.pollTimer); syncChannel?.close(); bridge.destroy(); });
   if (typeof IntersectionObserver !== "undefined") {
     const visibilityObserver = new IntersectionObserver(entries => {
       state.panelVisible = entries.some(entry => entry.isIntersecting);
@@ -384,6 +633,12 @@
       await bridge.initialize(); state.ready = true;
       await refresh({ showError: true });
       if (isConnected() && !state.models.length) setModels(await bridge.call("models", {}, { timeout: 15000 }));
+      if (forceDemoFromQuery) {
+        persistAndBroadcastDemo();
+      } else if (bridge.mode === "http") {
+        const serverDemo = await bridge.getDemo();
+        if (serverDemo && typeof serverDemo.active === "boolean") applyIncomingDemo(serverDemo);
+      }
     } catch (error) {
       state.transportError = error.message; state.preview = true;
       showNotice(error.message);
@@ -392,4 +647,3 @@
 
   boot();
 })();
-

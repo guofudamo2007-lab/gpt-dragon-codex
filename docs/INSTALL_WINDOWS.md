@@ -1,10 +1,40 @@
-# Windows 安装与验收
+# Windows 安装、启动与实机验收指南（v0.2.0-preview.1）
 
-本说明适用于本地运行的 Codex 插件。Windows 安装和桌面客户端内嵌面板尚需在目标电脑验证；当前开发、自动检查环境为 Linux。
+本说明适用于 Windows 10 / 11 本机使用。当前开发与浏览器自动化测试在 Linux 环境完成；**Windows PowerShell 安装、卸载、原生 WPF 桌宠以及目标桌面客户端内嵌面板需要在你的 Windows 电脑完成最终实机验收**。
 
-## 1. 检查已有环境
+## 1. 最快体验（无需 Codex 额度，也无需先安装插件）
 
-在 PowerShell 中运行：
+解压项目包后，有三种直接启动方式，都不消耗推理额度：
+
+### A. 仅打开 Windows 原生透明置顶桌宠（推荐日常陪伴）
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 -PetOnly
+```
+
+特性：
+- 系统原生透明窗口、无边框、始终置顶（可随时在右键菜单取消置顶）。
+- **左键按住拖动**到桌面任意位置；**轻点角色头顶**触发摸头回弹与气泡。
+- **右键菜单**：一键切换三形态（呆萌／清醒／觉醒）、发光强度（无／柔和／明显／Max／Ultra）、五种动作（待机／工作中／等待确认／已完成／出错）、三档窗口大小（小／中／大）、切换置顶、透明度与退出关闭。
+
+### B. 一键启动演示控制台 + 原生透明桌宠（推荐录屏展示）
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Demo -Pet
+```
+
+启动后：
+- 终端打印本机控制台地址 `http://127.0.0.1:端口/?demo=1` 与 Web 陪伴小窗地址 `http://127.0.0.1:端口/pet?demo=1`。
+- 同时弹出 Windows 原生透明桌宠，并与本地服务保持联动（连接 Codex 后自动跟随真实任务状态）。
+- Web 陪伴小窗支持切换「柔底 / 透明 / 绿幕」，便于 OBS 浏览器源或绿幕抠像录屏。
+
+### C. 双击离线单文件（零命令）
+
+直接用 Edge / Chrome 打开：
+- `dist\panel.html`（离线控制台）
+- `dist\pet.html`（离线陪伴小窗）
+
+## 2. 检查 Codex 环境（仅连接真实任务时需要）
 
 ```powershell
 node --version
@@ -12,136 +42,65 @@ codex --version
 codex plugin add --help
 ```
 
-需要 Node.js 20 或更新版本，以及支持 `codex plugin`、`codex app-server` 的 Codex CLI。插件沿用本机 CLI 的登录方式；如尚未登录，先在正常的 Codex 客户端完成登录。
+需要 **Node.js 20 或更新版本**，以及可正常运行、已登录的 Codex CLI。本项目无第三方 npm 依赖，**无需执行 `npm install`**。
 
-本项目没有 npm 第三方依赖，不需要运行 `npm install`，也不会替你下载 Node、Codex 或修改系统 PATH。
+## 3. 检查并安装为本地 Codex 插件（不创建桌面快捷方式）
 
-## 2. 先检查安装计划
-
-将下载包解压到一个普通文件夹，在该文件夹打开 PowerShell。下面的命令不会写入文件，也不会改变 Codex 配置：
+先执行只读预演（不写文件、不改 Codex 配置）：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Destination "D:\Tools\GPTDragonCodex" -DryRun
 ```
 
-目标目录必须是独立目录。已有文件但不属于本插件的目录会被拒绝，不会覆盖其他项目。也不能将解压源码本身、源码的父目录或子目录作为安装目标。
-
-如果运行时不在 PATH，明确指定实际路径：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 `
-  -Destination "D:\Tools\GPTDragonCodex" `
-  -NodePath "C:\Program Files\nodejs\node.exe" `
-  -CodexPath "$env:APPDATA\npm\codex.cmd" `
-  -DryRun
-```
-
-示例路径只用于说明，请换成电脑上真实存在的文件。Codex 可以是 `codex.exe`，或标准 npm 安装的 `codex.cmd`／`@openai/codex/bin/codex.js`。对于 npm shim，安装器直接通过 Node 运行其官方 JavaScript 入口，不拼接 shell 命令字符串。
-
-## 3. 完成注册
-
-去掉 `-DryRun`，执行相同命令：
+确认无冲突后去掉 `-DryRun` 执行安装：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Destination "D:\Tools\GPTDragonCodex"
 ```
 
-安装器会：
-
-1. 校验包文件、Node、Codex 以及同名 marketplace 冲突。
-2. 将明确列出的代码、图片和面板复制到安装目录。
-3. 创建独立的 `gpt-dragon-local` marketplace。
-4. 将本机 Node 的实际路径写入安装副本的启动器，把实际 Codex 路径传给服务。
-5. 调用以下官方命令注册：
+如需显式指定 Node 或 Codex 路径：
 
 ```powershell
-codex plugin marketplace add "D:\Tools\GPTDragonCodex" --json
-codex plugin add gpt-dragon-codex@gpt-dragon-local --json
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 `
+  -Destination "D:\Tools\GPTDragonCodex" `
+  -NodePath "C:\Program Files\nodejs\node.exe" `
+  -CodexPath "$env:APPDATA\npm\codex.cmd"
 ```
 
-安装器不直接编辑 `config.toml`，原有插件设置由 Codex 官方命令维护。它不会复制你的登录凭据或完整会话日志，不创建桌面快捷方式，也不配置开机自启。
+安装器保证：
+- 只复制明确列出的项目文件与目录，不复制登录凭据或会话日志。
+- 创建独立本地 marketplace `gpt-dragon-local`，调用官方 `codex plugin` 命令注册，不手改 `config.toml`。
+- **不创建任何桌面快捷方式**，也不添加开机自启项。
 
-`-ExecutionPolicy Bypass` 只用于这次 PowerShell 进程的脚本执行，不永久修改电脑的执行策略。
+安装完成后重启 Codex 桌面端，在插件目录确认「GPT 龙娘 · Codex」已启用，可在本地新会话中说「打开 GPT 龙娘控制台」测试内嵌面板；若当前客户端版本不支持内嵌 MCP UI，可直接运行已安装目录中的 `scripts\start.ps1` 使用本机控制台与桌宠。
 
-只想准备文件、稍后注册时，可使用 `-PrepareOnly`。再次运行不带此参数的安装器即可继续。为保持卸载记录准确，建议由安装器完成最终注册。
+## 4. 卸载
 
-## 4. 在桌面客户端检查
-
-重启桌面应用，在插件目录查找本地来源「GPT 龙娘本地插件」，检查「GPT 龙娘 · Codex」已安装、可用。在运行于本机的新会话中打开插件：
-
-> 打开 GPT 龙娘控制台。
-
-预期宿主调用 `dragon_open`，显示内嵌面板。若当前客户端只能调用工具、不能呈现本地 MCP UI，继续使用下一节的浏览器入口。成功注册不等于已经验证每个桌面版本的面板支持。
-
-## 5. 本机浏览器入口
-
-在安装副本中启动：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\Tools\GPTDragonCodex\plugins\gpt-dragon-codex\scripts\start.ps1"
-```
-
-或者在解压后的项目目录直接运行：
-
-```powershell
-node server.mjs --http --port 0
-```
-
-打开打印出来的完整 `http://127.0.0.1:端口/` 地址。服务只监听回环地址；它不是局域网共享服务。保持终端打开，退出时按 `Ctrl+C`。
-
-需要固定端口时：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Port 8765
-```
-
-如果端口被占用，换一个端口或改用 `0`。使用终端打印的 `127.0.0.1` 地址，不要自行换成其他主机名；服务会校验主机与同源请求。
-
-## 6. 最小验收
-
-| 检查 | 预期结果 |
-| --- | --- |
-| 首次打开 | 显示未连接状态，不自动开始任务 |
-| 「试试外观」 | 可以预览表情，真实任务发送被停用 |
-| 「连接」 | 能读取当前 Codex 实际模型与推理档位；无有效登录时显示明确错误 |
-| 提交一个简短任务 | 在存在的测试目录中要求“只回复一句已连接，不读取或修改文件”，收到真实响应 |
-| 下一轮档位 | 更换档位后，下一次提交使用新设置；本轮运行参数不被追改 |
-| 停止任务 | 状态按 Codex 的中断事件更新；不影响其他客户端的会话 |
-| 若遇授权请求 | 展示请求详情与支持的单次选项；不会自动接受 |
-| 关闭与重开 | 关闭服务结束该连接，重开后重新连接；不会偷偷接管历史原生聊天 |
-
-简短真实任务仍会使用 Codex 额度；额度暂不可用时，可以先完成安装、外观和连接层检查。没有跑过真实任务时，不应把验收写成“Windows 全部通过”。
-
-## 7. 卸载
-
-先关闭该插件打开的任务和本机服务，再在原解压目录运行：
+先关闭运行中的控制台、陪伴小窗与桌宠，再执行预演与卸载：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1 -Destination "D:\Tools\GPTDragonCodex" -DryRun
-```
-
-确认显示的是本安装目录后，去掉 `-DryRun`：
-
-```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1 -Destination "D:\Tools\GPTDragonCodex"
 ```
 
-卸载器只移除安装记录中由它创建的插件、独立 marketplace 和包文件。其他插件、Codex 登录信息、会话记录以及额外放入安装目录的文件会保留。如果同名 marketplace 已被改指向其他目录，或者发现手动注册而不属于安装器的条目，卸载会停止并解释原因。
+卸载器仅移除自身记录创建的插件注册、独立 marketplace 与安装文件，保留其他插件、Codex 账号与非安装器创建的文件。
 
-升级时可先卸载此版本，再用新包安装到相同目标目录。不要直接删除 Codex 的整个插件缓存或整个配置文件。
+## 5. Windows 实机验收清单
 
-## 常见问题
+| 检查项 | 操作方式 | 预期结果 |
+| --- | --- | --- |
+| 零额度演示控制台 | 运行 `scripts\start.ps1 -Demo` 并打开 `/?demo=1` | 无需额度即可切换三形态、五动作、Max／Ultra 与摸头 |
+| Web 陪伴小窗同步 | 同时打开 `/pet?demo=1` 与 `/?demo=1` | 控制台切换状态时小窗同步响应；切小／中／大尺寸双眼发光持续对齐 |
+| 原生 WPF 透明桌宠 | 运行 `scripts\start.ps1 -PetOnly` | 背景透明无白边、左键拖动顺滑、点头部摸头有反馈、右键菜单可切 Max／Ultra 与置顶／关闭 |
+| 无快捷方式安装与卸载 | 执行 `install.ps1` → 检查桌面 → 执行 `uninstall.ps1` | 注册与卸载均成功，桌面不新增快捷方式，其他 Codex 配置不受影响 |
+| 真实 Codex 联动（有额度时） | 点击「连接」→ 输入项目路径 → 提交简单任务 | 读取真实模型与档位，执行期间龙娘与桌宠自动切「工作中」「等待确认」「已完成」；停止后恢复 |
+
+## 6. 常见问题
 
 | 情况 | 处理 |
 | --- | --- |
-| 找不到 `node` | 指定真实 `-NodePath`；Node 版本至少为 20 |
-| 找不到 Codex / 非标准 `.cmd` | 指定实际 `codex.exe` 或官方 `bin/codex.js`；不支持任意命令包装字符串 |
-| `plugin` 子命令不存在 | 更新本机 Codex CLI；当前版本可先通过浏览器入口验证面板 |
-| 报包文件不完整 | 在源码目录运行 `node scripts/build-ui.mjs`，或重新解压完整包 |
-| 桌面应用看不到插件 | 重启，检查使用的是同一个本地 Codex 环境，执行 `codex plugin list --marketplace gpt-dragon-local --json` 查看注册情况 |
-| 工具可用但没有内嵌面板 | 可能是宿主的本地 MCP UI 兼容性问题；使用浏览器入口，保留错误信息供后续修正 |
-| 登录或额度错误 | 按 Codex 正常登录和额度状态处理；插件不会改变订阅或绕过限制 |
-| 移动了 Node 或 Codex 安装位置 | 用正确路径重新安装本插件；安装副本保存的是经验证的实际路径 |
-| 更换项目目录被拒绝 | 勾选「新建会话」，避免将不同项目混入同一插件会话 |
-
-官方打包规则与命令依据：[OpenAI 插件打包](https://developers.openai.com/plugins/build/plugins)、[本地 MCP 插件](https://developers.openai.com/plugins/deploy/desktop-only)、[Agent Plugins 1.0](https://agent-plugins.org/specification)。
+| 找不到 `node` 或 `codex` | 在 `install.ps1` 中通过 `-NodePath` / `-CodexPath` 显式指定真实路径 |
+| 原生桌宠无法弹出 WPF 窗口 | 确认使用的是 Windows 自带 `powershell.exe`（Windows PowerShell 5.1 内置 WPF）；不要在 WSL 中运行 `pet.ps1` |
+| 端口被占用 | 使用默认 `-Port 0` 自动分配空闲端口，或指定其他 `-Port` |
+| 额度不足或未登录 Codex | 不影响所有外观演示、控制台预览与桌宠陪伴功能；仅真实任务受账号限制 |
+| 更换项目目录被拒绝 | 勾选「新建会话」，避免把不同项目混入同一插件会话 |
