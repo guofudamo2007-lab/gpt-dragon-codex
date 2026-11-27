@@ -20,8 +20,8 @@
     { value: "sleepy", label: "轻度", description: "外观演示：还没睡醒的小龙。" },
     { value: "drowsy", label: "较低", description: "外观演示：正在慢慢醒过来。" },
     { value: "awake", label: "中等", description: "外观演示：清醒，准备接住你的想法。" },
-    { value: "focused", label: "较高", description: "外观演示：眼睛开始有一点光。" },
-    { value: "radiant", label: "满档", description: "外观演示：赛博大脑，唤醒完成。" }
+    { value: "max", label: "Max", description: "外观演示：双眼亮起，进入 Max 状态。" },
+    { value: "ultra", label: "Ultra", description: "外观演示：光芒爆发，赛博大脑完全唤醒。" }
   ];
   const EFFORT_LABELS = { none: "关闭", minimal: "轻度", low: "较低", medium: "中等", high: "较高", xhigh: "极高", max: "Max", ultra: "Ultra" };
   const STATUS_LABELS = { idle: "尚未运行", running: "正在工作", needs_input: "等你处理", completed: "已完成", interrupted: "已停止", failed: "运行失败" };
@@ -178,8 +178,12 @@
     }
     [...elements.ticks.children].forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
     elements.effortDescription.textContent = state.preview ? selected.description : !isConnected() ? "档位由 Codex 返回，眼睛亮度随选择变化。" : !levels.length ? "这个模型未提供可选档位，将使用模型默认设置。" : isActive() ? "当前任务保持原设置；新选择用于下一轮发送。" : "发送任务时使用此档位，不改变其他 Codex 聊天。";
-    elements.stage.dataset.face = progress < .35 ? "idle" : "awake";
-    elements.stage.style.setProperty("--eye-intensity", progress < .6 ? "0" : Math.pow((progress - .6) / .4, 1.5).toFixed(3));
+    // Max and Ultra have distinct appearances even when the model's list ends at Max.
+    const namedEyeLevel = selected?.value === "ultra" ? "ultra" : selected?.value === "max" ? "max" : null;
+    const eyeIntensity = namedEyeLevel === "ultra" ? 1 : namedEyeLevel === "max" ? .85 : progress < .6 ? 0 : Math.pow((progress - .6) / .4, 1.5);
+    elements.stage.dataset.face = progress < .35 && eyeIntensity === 0 ? "idle" : "awake";
+    elements.stage.dataset.eyeLevel = eyeIntensity > 0 ? namedEyeLevel || "max" : "off";
+    elements.stage.style.setProperty("--eye-intensity", eyeIntensity.toFixed(3));
     elements.stage.style.setProperty("--stage-energy", progress.toFixed(3));
   }
 
@@ -388,3 +392,4 @@
 
   boot();
 })();
+

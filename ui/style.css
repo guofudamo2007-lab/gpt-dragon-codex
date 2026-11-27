@@ -140,7 +140,14 @@ svg { display: block; width: 20px; height: 20px; flex: 0 0 auto; stroke: current
 .character-stage[data-face="awake"] .dragon-awake { opacity: 1; }
 .character-stage[data-face="awake"] .dragon-idle { opacity: 0; }
 .dragon-eyes { position: absolute; inset: 0; pointer-events: none; opacity: var(--eye-intensity); transition: opacity .5s; }
-.eye { position: absolute; top: var(--eye-y); width: var(--eye-width); height: var(--eye-height); transform: translate(-50%, -50%); border-radius: 55% 55% 48% 48%; background: white; box-shadow: 0 0 8px 3px #fff, 0 0 20px 6px #e5d8ff, 0 0 33px 9px #d5bdfb8c; filter: blur(.9px); }
+.eye { position: absolute; top: var(--eye-y); width: var(--eye-width); height: var(--eye-height); transform: translate(-50%, -50%); border-radius: 55% 55% 48% 48%; background: radial-gradient(ellipse, #fff 35%, #f7edff 72%, #d9bdff); box-shadow: 0 0 7px 3px #fff, 0 0 17px 6px #dfcaff, 0 0 29px 8px #b58bf580; filter: blur(.55px); transition: box-shadow .35s, filter .35s; }
+.eye::before, .eye::after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity .35s; }
+.eye::before { width: 640%; height: 190%; border-radius: 50%; background: radial-gradient(ellipse, #f4eaffb3 0%, #b579f77a 28%, #ab71ed30 48%, transparent 72%); filter: blur(5px); }
+.eye::after { width: 460%; height: 16%; min-height: 2px; border-radius: 50%; background: linear-gradient(90deg, transparent, #c69aff70 12%, #f9f1ff 36%, #fff 50%, #f9f1ff 64%, #c69aff70 88%, transparent); box-shadow: 0 0 8px 1px #d7baffb3; filter: blur(.35px); }
+.character-stage[data-eye-level="ultra"] .eye { background: #fff; box-shadow: 0 0 9px 5px #fff, 0 0 23px 10px #edddff, 0 0 43px 17px #bd8bf7ba, 0 0 65px 22px #9b64d852; animation: ultra-eye-glow 2.4s ease-in-out infinite; }
+.character-stage[data-eye-level="ultra"] .eye::before { opacity: .8; }
+.character-stage[data-eye-level="ultra"] .eye::after { opacity: .95; }
+@keyframes ultra-eye-glow { 0%, 100% { filter: blur(.55px) brightness(1); } 50% { filter: blur(.65px) brightness(1.18); } }
 .eye-left { left: var(--eye-left-x); }
 .eye-right { left: var(--eye-right-x); }
 .ground-shadow { position: absolute; bottom: 42px; left: 50%; width: 117px; height: 11px; transform: translateX(-50%); background: color-mix(in srgb, var(--lavender) 17%, transparent); filter: blur(7px); border-radius: 50%; z-index: 0; }
@@ -320,3 +327,4 @@ select { appearance: none; -webkit-appearance: none; padding-right: 32px; cursor
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
