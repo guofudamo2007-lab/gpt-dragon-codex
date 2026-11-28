@@ -222,12 +222,25 @@ svg { display: block; width: 20px; height: 20px; flex: 0 0 auto; stroke: current
 .character-stage[data-form="awake"] .dragon-motion-layer { animation: motion-awake 4.6s ease-in-out infinite; }
 .character-stage[data-form="awakened"] .dragon-motion-layer { animation: motion-awakened 3.4s ease-in-out infinite; }
 
-/* Activity overrides (each activity clearly distinguishable across all forms) */
-.character-stage[data-activity="running"] .dragon-motion-layer { animation: motion-running 1.9s ease-in-out infinite; }
-.character-stage[data-activity="needs_input"] .dragon-motion-layer { animation: motion-confirm 1.7s ease-in-out infinite; }
-.character-stage[data-activity="completed"] .dragon-motion-layer { animation: motion-completed 1.35s cubic-bezier(.34, 1.4, .56, 1) infinite; }
-.character-stage[data-activity="failed"] .dragon-motion-layer { animation: motion-failed 2.4s ease-in-out infinite; }
+/* Form × Activity differentiated motion (same activity stays visibly distinct across forms) */
+.character-stage[data-form="sleepy"][data-activity="running"] .dragon-motion-layer { animation: motion-running-sleepy 2.6s ease-in-out infinite; }
+.character-stage[data-form="awake"][data-activity="running"] .dragon-motion-layer { animation: motion-running 1.85s ease-in-out infinite; }
+.character-stage[data-form="awakened"][data-activity="running"] .dragon-motion-layer { animation: motion-running-awakened 1.35s ease-in-out infinite; }
+
+.character-stage[data-form="sleepy"][data-activity="needs_input"] .dragon-motion-layer { animation: motion-confirm-sleepy 2.2s ease-in-out infinite; }
+.character-stage[data-form="awake"][data-activity="needs_input"] .dragon-motion-layer { animation: motion-confirm 1.65s ease-in-out infinite; }
+.character-stage[data-form="awakened"][data-activity="needs_input"] .dragon-motion-layer { animation: motion-confirm-awakened 1.35s ease-in-out infinite; }
+
+.character-stage[data-form="sleepy"][data-activity="completed"] .dragon-motion-layer { animation: motion-completed-sleepy 1.75s cubic-bezier(.34, 1.3, .56, 1) infinite; }
+.character-stage[data-form="awake"][data-activity="completed"] .dragon-motion-layer { animation: motion-completed 1.35s cubic-bezier(.34, 1.4, .56, 1) infinite; }
+.character-stage[data-form="awakened"][data-activity="completed"] .dragon-motion-layer { animation: motion-completed-awakened 1.15s cubic-bezier(.34, 1.45, .56, 1) infinite; }
+
+.character-stage[data-form="sleepy"][data-activity="failed"] .dragon-motion-layer { animation: motion-failed-sleepy 2.8s ease-in-out infinite; }
+.character-stage[data-form="awake"][data-activity="failed"] .dragon-motion-layer { animation: motion-failed 2.3s ease-in-out infinite; }
+.character-stage[data-form="awakened"][data-activity="failed"] .dragon-motion-layer { animation: motion-failed-awakened 1.8s ease-in-out infinite; }
+
 .character-stage[data-activity="interrupted"] .dragon-motion-layer { animation: motion-sleepy 5.5s ease-in-out infinite; }
+.character-stage[data-activity="unknown"] .dragon-motion-layer { animation: motion-sleepy 4.8s ease-in-out infinite; }
 
 /* Head-pat squish layer */
 .dragon-pat-layer.is-patted { animation: pat-squish .56s cubic-bezier(.22, 1.36, .36, 1); }
@@ -444,6 +457,23 @@ svg { display: block; width: 20px; height: 20px; flex: 0 0 auto; stroke: current
   border: 0.6cqw solid color-mix(in srgb, var(--error) 46%, transparent);
 }
 .character-stage[data-activity="failed"] .fx-error { opacity: 1; animation: fx-error-drop 1.8s ease-in-out infinite; }
+
+/* Disconnected / stale status badge */
+.fx-unknown {
+  right: 16%;
+  top: 12%;
+  width: 9.2cqw;
+  height: 9.2cqw;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 5.4cqw;
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 0.6cqw dashed color-mix(in srgb, var(--warning) 56%, transparent);
+}
+.character-stage[data-activity="unknown"] .fx-unknown { opacity: 1; animation: fx-ping 1.8s ease-in-out infinite; }
+.character-stage[data-activity="unknown"] .stage-caption { color: var(--warning); font-weight: 550; }
 
 /* Head-pat interactive hitzone & floating hearts */
 .pat-zone {
@@ -675,6 +705,13 @@ body.pet-body[data-bg="chroma"] { background: #00b140; }
   backdrop-filter: blur(8px);
 }
 .pet-mode-pill[data-mode="demo"] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent-deep); background: color-mix(in srgb, var(--accent-soft) 90%, transparent); }
+.pet-mode-pill[data-mode="error"] { border-color: color-mix(in srgb, var(--error) 45%, var(--line)); color: var(--error); background: color-mix(in srgb, var(--error-soft) 92%, transparent); }
+.pet-mode-pill[data-mode="stale"] { border-color: color-mix(in srgb, var(--warning) 45%, var(--line)); color: var(--warning); background: color-mix(in srgb, var(--warning-soft) 92%, transparent); }
+.mcp-pet-guide { margin-bottom: 16px; padding: 13px 15px; border-radius: 14px; border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--surface) 92%, var(--accent-soft)); box-shadow: var(--shadow); }
+.mcp-pet-guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.mcp-pet-guide-head strong { font-size: 12px; color: var(--accent-deep); }
+.mcp-pet-guide p { margin: 4px 0 8px; font-size: 11px; color: var(--text-soft); line-height: 1.65; }
+.mcp-pet-guide pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-input); font: 10px/1.6 var(--mono); color: var(--text); overflow-x: auto; user-select: all; }
 .pet-stage { width: 100%; height: 290px; margin: 0; }
 .pet-stage .stage-ring-outer { width: 70%; max-width: 244px; max-height: 244px; }
 .pet-stage .stage-ring-inner { width: 58%; max-width: 200px; max-height: 200px; }
@@ -752,17 +789,43 @@ body.pet-body[data-bg="chroma"] .ground-shadow { opacity: 0; }
   0%, 100% { transform: translateY(-4px) rotate(-.45deg) scale(1.012); }
   50% { transform: translateY(-10px) rotate(.45deg) scale(1.022); }
 }
+@keyframes motion-running-sleepy {
+  0%, 100% { transform: translateY(0) rotate(-1.4deg) scale(1.005, .995); }
+  50% { transform: translateY(-3px) rotate(1.4deg) scale(.996, 1.008); }
+}
 @keyframes motion-running {
   0%, 100% { transform: translateY(-1px) rotate(-1.6deg) scale(1.01, .99); }
   25% { transform: translateY(-6px) rotate(.6deg) scale(.995, 1.015); }
   50% { transform: translateY(-2px) rotate(1.6deg) scale(1.01, .99); }
   75% { transform: translateY(-6px) rotate(-.6deg) scale(.995, 1.015); }
 }
+@keyframes motion-running-awakened {
+  0%, 100% { transform: translateY(-7px) rotate(-1.1deg) scale(1.02, 1.0); }
+  25% { transform: translateY(-14px) rotate(.9deg) scale(1.01, 1.025); }
+  50% { transform: translateY(-8px) rotate(1.1deg) scale(1.02, 1.0); }
+  75% { transform: translateY(-14px) rotate(-.9deg) scale(1.01, 1.025); }
+}
+@keyframes motion-confirm-sleepy {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-2.5px) rotate(-3.2deg); }
+  70% { transform: translateY(0) rotate(2.4deg); }
+}
 @keyframes motion-confirm {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   28% { transform: translateY(-6px) rotate(-2.8deg); }
   56% { transform: translateY(0) rotate(2.2deg); }
   78% { transform: translateY(-3px) rotate(-.8deg); }
+}
+@keyframes motion-confirm-awakened {
+  0%, 100% { transform: translateY(-5px) rotate(0deg) scale(1.015); }
+  28% { transform: translateY(-12px) rotate(-3.4deg) scale(1.025); }
+  56% { transform: translateY(-5px) rotate(2.8deg) scale(1.015); }
+  78% { transform: translateY(-9px) rotate(-1.2deg) scale(1.02); }
+}
+@keyframes motion-completed-sleepy {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  40% { transform: translateY(-5px) scale(.985, 1.02) rotate(-1.2deg); }
+  75% { transform: translateY(-3px) scale(1.02, .98) rotate(1.2deg); }
 }
 @keyframes motion-completed {
   0%, 100% { transform: translateY(0) scale(1, 1); }
@@ -771,12 +834,31 @@ body.pet-body[data-bg="chroma"] .ground-shadow { opacity: 0; }
   68% { transform: translateY(-8px) scale(.98, 1.025) rotate(2deg); }
   88% { transform: translateY(0) scale(1.02, .98); }
 }
+@keyframes motion-completed-awakened {
+  0%, 100% { transform: translateY(-6px) scale(1.01, 1.01); }
+  22% { transform: translateY(-17px) scale(.98, 1.05) rotate(-2.5deg); }
+  45% { transform: translateY(-6px) scale(1.04, .97); }
+  68% { transform: translateY(-13px) scale(.99, 1.035) rotate(2.5deg); }
+  88% { transform: translateY(-6px) scale(1.02, 1.0); }
+}
+@keyframes motion-failed-sleepy {
+  0%, 60%, 100% { transform: translate(0, 3px) rotate(-1deg) scaleY(.97); }
+  20% { transform: translate(-2.5px, 4px) rotate(-2.4deg) scaleY(.955); }
+  40% { transform: translate(2.5px, 4px) rotate(1.8deg) scaleY(.96); }
+}
 @keyframes motion-failed {
   0%, 60%, 100% { transform: translate(0, 2px) rotate(0deg) scaleY(.975); }
   10% { transform: translate(-4px, 2px) rotate(-2.2deg) scaleY(.96); }
   20% { transform: translate(4px, 2px) rotate(2.2deg) scaleY(.96); }
   30% { transform: translate(-2.5px, 3px) rotate(-1.2deg) scaleY(.97); }
   40% { transform: translate(2.5px, 3px) rotate(1.2deg) scaleY(.97); }
+}
+@keyframes motion-failed-awakened {
+  0%, 60%, 100% { transform: translate(0, -3px) rotate(0deg) scale(.99); }
+  12% { transform: translate(-5px, -1px) rotate(-2.8deg) scale(.97); }
+  24% { transform: translate(5px, -1px) rotate(2.8deg) scale(.97); }
+  36% { transform: translate(-3px, 0px) rotate(-1.5deg) scale(.98); }
+  48% { transform: translate(3px, 0px) rotate(1.5deg) scale(.98); }
 }
 @keyframes pat-squish {
   0% { transform: scale(1, 1); }

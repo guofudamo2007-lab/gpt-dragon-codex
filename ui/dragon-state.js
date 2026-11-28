@@ -155,10 +155,17 @@ export function resolveDragonVisual({
     form,
     face,
     activity,
+    motionProfile: resolveMotionProfile(form, activity),
     eyeLevel,
     eyeIntensity,
     stageEnergy: Number(stageEnergy.toFixed(3))
   };
+}
+
+export function resolveMotionProfile(form, activity) {
+  const safeForm = form === "sleepy" || form === "awakened" ? form : "awake";
+  const safeAct = VALID_LIVE_ACTIVITIES.has(activity) ? activity : "idle";
+  return `${safeForm}-${safeAct}`;
 }
 
 export function resolvePointerOffset({ clientX, clientY, rect, reducedMotion = false } = {}) {
@@ -194,6 +201,7 @@ if (typeof globalThis !== "undefined") {
     EYE_CALIBRATION,
     normalizeDemoState,
     resolveEyeGlow,
+    resolveMotionProfile,
     resolveDragonVisual,
     resolvePointerOffset,
     nextPatMessage

@@ -8,7 +8,7 @@
     notice: $("notice"), noticeText: $("notice-text"), connection: $("connection-state"), connectionLabel: $("connection-label"),
     formBadge: $("form-badge"), previewBadge: $("preview-badge"), sessionBadge: $("session-badge"), stage: $("character-stage"),
     caption: $("stage-caption"), patBubble: $("pat-bubble"), patLayer: $("dragon-pat-layer"), patZone: $("pat-zone"),
-    patHearts: $("pat-hearts"), openPetLink: $("open-pet-link"), effortContext: $("effort-context"), nextTurn: $("next-turn-label"),
+    patHearts: $("pat-hearts"), openPetLink: $("open-pet-link"), mcpPetGuide: $("mcp-pet-guide"), mcpGuideClose: $("mcp-guide-close"), effortContext: $("effort-context"), nextTurn: $("next-turn-label"),
     effortLabel: $("effort-label"), effortCode: $("effort-code"), modelCaption: $("model-caption"), slider: $("effort-slider"),
     sliderFill: $("slider-fill"), ticks: $("effort-ticks"), effortDescription: $("effort-description"), demoStudio: $("demo-studio"),
     demoFormChips: $("demo-form-chips"), demoActivityChips: $("demo-activity-chips"), demoPatButton: $("demo-pat-button"),
@@ -43,6 +43,7 @@
 
   const query = new URLSearchParams(location.search);
   const storedDemo = loadStoredDemo();
+  const senderId = "console-" + Math.random().toString(36).slice(2, 10);
   const state = {
     snapshot: null, models: [], draft: { model: "", effort: "" },
     previewIndex: storedDemo.effortIndex,
@@ -50,6 +51,11 @@
     demoActivity: storedDemo.activity,
     patCount: storedDemo.patCount,
     preview: false,
+    demoOnly: false,
+    lastSyncedRevision: -1,
+    demoPostSeq: 0,
+    demoPostInFlight: false,
+    lastSuccessAt: 0,
     busy: "", ready: false, transportError: "", refreshing: false, panelVisible: true, pollTimer: null,
     lastMessageSignature: "", lastApprovalSignature: "", lastModelSignature: "", lastTickSignature: "",
     lastServerError: "", pendingApprovals: new Set(), manualTheme: false,
@@ -59,17 +65,39 @@
   const bridge = new window.DragonBridge({ onSnapshot: applySnapshot, onHostContext: applyHostContext });
   const forceDemoFromQuery = query.get("demo") === "1" || query.get("preview") === "1";
   state.preview = bridge.mode === "preview" || forceDemoFromQuery;
-  if (bridge.mode === "preview" && elements.openPetLink) {
-    elements.openPetLink.href = "./pet.html";
-  } else if (elements.openPetLink) {
-    elements.openPetLink.href = state.preview ? "/pet?demo=1" : "/pet";
+  if (elements.openPetLink) {
+    if (bridge.mode === "preview") {
+      elements.openPetLink.href = "./pet.html";
+    } else if (bridge.mode === "mcp") {
+      elements.openPetLink.href = "#mcp-pet-guide";
+      elements.openPetLink.removeAttribute("target");
+      elements.openPetLink.removeAttribute("rel");
+      elements.openPetLink.title = "查看本机桌宠与陪伴小窗启动方式";
+      const labelSpan = elements.openPetLink.querySelector("span");
+      if (labelSpan) labelSpan.textContent = "桌宠指引";
+      elements.openPetLink.addEventListener("click", event => {
+        event.preventDefault();
+        if (elements.mcpPetGuide) elements.mcpPetGuide.hidden = !elements.mcpPetGuide.hidden;
+      });
+    } else {
+      elements.openPetLink.href = state.preview ? "/pet?demo=1" : "/pet";
+    }
   }
+  elements.mcpGuideClose?.addEventListener("click", () => {
+    if (elements.mcpPetGuide) elements.mcpPetGuide.hidden = true;
+  });
 
   const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("gpt-dragon-sync") : null;
 
+  function formatTime(ms) {
+    if (!ms) return "";
+    try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+    catch (_) { return ""; }
+  }
+
   function currentDemoPayload() {
     return DragonState.normalizeDemoState({
-      active: state.preview,
+      active: state.demoOnly ? true : state.preview,
       form: state.demoForm,
       effortIndex: state.previewIndex,
       activity: state.demoActivity,
@@ -80,32 +108,50 @@
   function persistAndBroadcastDemo() {
     const payload = currentDemoPayload();
     saveStoredDemo(payload);
-    if (elements.openPetLink && bridge.mode !== "preview") {
+    if (elements.openPetLink && bridge.mode === "http") {
       elements.openPetLink.href = payload.active ? "/pet?demo=1" : "/pet";
     }
-    try { syncChannel?.postMessage({ type: "demo", payload }); } catch (_) { /* ignore */ }
-    if (bridge.mode === "http" && state.ready) void bridge.setDemo(payload);
+    try { syncChannel?.postMessage({ type: "demo", senderId, payload }); } catch (_) { /* ignore */ }
+    if (bridge.mode === "http" && state.ready) {
+      const seq = ++state.demoPostSeq;
+      state.demoPostInFlight = true;
+      void bridge.setDemo(payload).then(res => {
+        if (seq === state.demoPostSeq && res && typeof res.revision === "number") {
+          state.lastSyncedRevision = Math.max(state.lastSyncedRevision, res.revision);
+        }
+      }).finally(() => {
+        if (seq === state.demoPostSeq) state.demoPostInFlight = false;
+      });
+    }
   }
 
   function applyIncomingDemo(raw) {
     if (!raw || typeof raw !== "object") return;
     const normalized = DragonState.normalizeDemoState(raw, currentDemoPayload());
     const patIncreased = normalized.patCount > state.patCount;
-    state.preview = bridge.mode === "preview" ? true : normalized.active;
+    state.preview = (bridge.mode === "preview" || state.demoOnly) ? true : normalized.active;
     state.demoForm = normalized.form;
     state.previewIndex = normalized.effortIndex;
     state.demoActivity = normalized.activity;
     state.patCount = normalized.patCount;
     saveStoredDemo(normalized);
+    if (elements.openPetLink && bridge.mode === "http") {
+      elements.openPetLink.href = state.preview ? "/pet?demo=1" : "/pet";
+    }
     render();
     if (patIncreased) playPatEffects(false);
   }
 
   if (syncChannel) {
     syncChannel.onmessage = event => {
-      if (event?.data?.type === "demo") applyIncomingDemo(event.data.payload);
+      if (event?.data?.type !== "demo" || event.data.senderId === senderId) return;
+      applyIncomingDemo(event.data.payload);
     };
   }
+  window.addEventListener("storage", event => {
+    if (event.key !== STORAGE_KEY || !event.newValue) return;
+    try { applyIncomingDemo(JSON.parse(event.newValue)); } catch (_) { /* ignore */ }
+  });
 
   function showNotice(message) {
     elements.noticeText.textContent = message || "请求未能完成。";
@@ -223,22 +269,23 @@
   function renderConnection() {
     const connected = isConnected();
     const modePreview = bridge.mode === "preview";
+    const isolatedDemo = state.demoOnly;
     const connecting = state.busy === "connect" || (!state.ready && bridge.mode === "mcp" && !state.transportError);
     elements.connection.dataset.state = connecting ? "connecting" : state.transportError ? "error" : connectionValue();
-    elements.connectionLabel.textContent = modePreview ? "本地外观演示" : connecting ? "正在连接" : state.transportError ? "连接不可用" : connected ? "Codex 已连接" : connectionValue() === "error" ? "Codex 连接失败" : "Codex 未连接";
+    elements.connectionLabel.textContent = modePreview ? "本地外观演示" : isolatedDemo ? "演示隔离模式" : connecting ? "正在连接" : state.transportError ? "连接已断开" : connected ? "Codex 已连接" : connectionValue() === "error" ? "Codex 连接失败" : "Codex 未连接";
     elements.previewBadge.hidden = !state.preview;
     elements.sessionBadge.hidden = !connected || state.preview;
-    elements.connectButton.disabled = modePreview || Boolean(state.busy) || (!state.ready && !state.transportError);
+    elements.connectButton.disabled = modePreview || isolatedDemo || Boolean(state.busy) || (!state.ready && !state.transportError);
     elements.connectButton.querySelector("span").textContent = state.busy === "connect" ? "连接中" : connected ? "重连" : "连接";
     const needsLogin = state.snapshot?.auth?.status === "required";
-    elements.connectTitle.textContent = modePreview ? "现在是离线外观演示" : needsLogin ? "需要登录 Codex" : connected ? "本机 Codex 已连接" : "连接本机 Codex";
-    elements.connectDescription.textContent = modePreview ? "无额度也可完整测试形态、动作和 Max / Ultra 发光；从服务启动后可运行真实任务。" : needsLogin ? "请先在本机完成 Codex 登录，然后重新连接。" : connected ? "使用 Codex 返回的模型和推理档位。" : "读取可用模型后，就能开始任务；不连接也可点下方「试试外观」。";
-    elements.previewToggle.hidden = modePreview;
+    elements.connectTitle.textContent = modePreview ? "现在是离线外观演示" : isolatedDemo ? "当前为演示隔离模式（Codex 后台已禁用）" : needsLogin ? "需要登录 Codex" : connected ? "本机 Codex 已连接" : "连接本机 Codex";
+    elements.connectDescription.textContent = modePreview ? "无额度也可完整测试形态、动作和 Max / Ultra 发光；从服务启动后可运行真实任务。" : isolatedDemo ? "演示入口只开放外观与小窗同步，不读取会话也不执行真实任务。如需连接真实 Codex，请用普通启动（不带 --demo）。" : needsLogin ? "请先在本机完成 Codex 登录，然后重新连接。" : connected ? "使用 Codex 返回的模型和推理档位。" : "读取可用模型后，就能开始任务；不连接也可点下方「试试外观」。";
+    elements.previewToggle.hidden = modePreview || isolatedDemo;
     elements.previewToggle.textContent = state.preview ? "返回真实状态" : "试试外观";
-    elements.transportLabel.textContent = bridge.mode === "preview" ? "离线外观演示 · 不消耗额度" : bridge.mode === "mcp" ? "Codex 插件面板" : "本地连接";
+    elements.transportLabel.textContent = bridge.mode === "preview" ? "离线外观演示 · 不消耗额度" : isolatedDemo ? "本机演示隔离 · 已禁用 Codex 后台" : bridge.mode === "mcp" ? "Codex 插件面板" : "本地连接";
     elements.companionHint.textContent = state.preview ? "演示只改变外观，不会改动真实任务设置。点龙娘头顶可摸头。" : "眼睛亮度与动作对应真实会话状态。点龙娘头顶可摸头。";
     const rawStatus = state.snapshot?.status || "idle";
-    const status = ACTIVE_STATUSES.has(rawStatus) && !connected ? "unknown" : rawStatus;
+    const status = (state.transportError || (ACTIVE_STATUSES.has(rawStatus) && !connected)) ? "unknown" : rawStatus;
     elements.taskStatus.dataset.state = status;
     elements.taskStatus.textContent = status === "unknown" ? "状态待确认" : STATUS_LABELS[status] || String(status);
   }
@@ -270,7 +317,7 @@
     const enabled = state.preview || (isConnected() && Boolean(model) && levels.length > 0);
     const progress = levels.length > 1 ? index / (levels.length - 1) : 0;
     const rawStatus = state.snapshot?.status || "idle";
-    const liveStatus = ACTIVE_STATUSES.has(rawStatus) && !isConnected() ? "unknown" : rawStatus;
+    const liveStatus = (state.transportError || (ACTIVE_STATUSES.has(rawStatus) && !isConnected())) ? "unknown" : rawStatus;
 
     const visual = DragonState.resolveDragonVisual({
       preview: state.preview,
@@ -321,7 +368,8 @@
       const actInfo = DEMO_ACTIVITIES.find(item => item.id === visual.activity);
       elements.caption.textContent = actInfo ? actInfo.caption : "拖一下滑块，叫醒这只小龙。";
     } else {
-      elements.caption.textContent = liveStatus === "unknown" ? "连接中断，正在等真实状态。" : liveStatus === "running" ? "在做了，给我一点点时间。" : liveStatus === "needs_input" ? "这里，需要你看一眼。" : liveStatus === "completed" ? "做好了，来看看。" : liveStatus === "failed" ? "遇到了问题，我们一起看看。" : liveStatus === "interrupted" ? "已经停下，等你的下一句话。" : "准备好，再唤醒我。";
+      const timeHint = state.lastSuccessAt ? "（上次同步 " + formatTime(state.lastSuccessAt) + "）" : "";
+      elements.caption.textContent = liveStatus === "unknown" ? "连接中断" + timeHint + "，状态待确认。" : liveStatus === "running" ? "在做了，给我一点点时间。" : liveStatus === "needs_input" ? "这里，需要你看一眼。" : liveStatus === "completed" ? "做好了，来看看。" : liveStatus === "failed" ? "遇到了问题，我们一起看看。" : liveStatus === "interrupted" ? "已经停下，等你的下一句话。" : "准备好，再唤醒我。";
     }
   }
 
@@ -511,9 +559,22 @@
     if (state.refreshing || bridge.mode === "preview" || !state.ready || bridge.closed) return;
     state.refreshing = true; renderControls();
     try {
-      const snapshot = await bridge.call("status", {}, { timeout: 8000 });
+      const [snapshot, demo] = await Promise.all([
+        bridge.call("status", {}, { timeout: 8000 }),
+        bridge.mode === "http" ? bridge.getDemo({ throwOnError: true }) : Promise.resolve(null)
+      ]);
+      state.lastSuccessAt = Date.now();
       state.transportError = "";
+      state.demoOnly = Boolean(snapshot?.demoOnly);
+      if (state.demoOnly) state.preview = true;
       applySnapshot(snapshot);
+      if (!state.demoPostInFlight && demo && typeof demo === "object") {
+        const rev = typeof demo.revision === "number" ? demo.revision : -1;
+        if (rev > state.lastSyncedRevision && (rev > 0 || demo.updatedAt)) {
+          state.lastSyncedRevision = rev;
+          applyIncomingDemo(demo);
+        }
+      }
     } catch (error) {
       state.transportError = error.message;
       if (options?.showError) showNotice(error.message);
@@ -635,9 +696,6 @@
       if (isConnected() && !state.models.length) setModels(await bridge.call("models", {}, { timeout: 15000 }));
       if (forceDemoFromQuery) {
         persistAndBroadcastDemo();
-      } else if (bridge.mode === "http") {
-        const serverDemo = await bridge.getDemo();
-        if (serverDemo && typeof serverDemo.active === "boolean") applyIncomingDemo(serverDemo);
       }
     } catch (error) {
       state.transportError = error.message; state.preview = true;

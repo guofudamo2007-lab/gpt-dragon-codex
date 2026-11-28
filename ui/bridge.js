@@ -61,7 +61,7 @@
       this.initPromise = (async () => {
         const response = await this.request("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "gpt-dragon-codex", version: "0.2.0-preview.1" },
+          appInfo: { name: "gpt-dragon-codex", version: "0.2.0-preview.2" },
           appCapabilities: {}
         }, 15000);
         if (!response || !response.protocolVersion) throw new Error("宿主没有完成应用握手，当前仅能预览外观。");
@@ -149,33 +149,50 @@
       } finally { clearTimeout(timeout); }
     }
 
-    async getDemo() {
+    async getDemo(options) {
       if (this.mode !== "http" || !this.token || this.closed) return null;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), options?.timeout || 6000);
       try {
         const response = await fetch("/api/demo", {
           method: "GET",
           headers: { "X-Dragon-Token": this.token },
           cache: "no-store",
-          credentials: "same-origin"
+          credentials: "same-origin",
+          signal: controller.signal
         });
-        if (!response.ok) return null;
+        if (!response.ok) {
+          if (options?.throwOnError) throw new Error("同步演示状态失败（" + response.status + "）。");
+          return null;
+        }
         return await response.json();
-      } catch (_) { return null; }
+      } catch (error) {
+        if (options?.throwOnError) {
+          if (error.name === "AbortError") throw new Error("同步演示状态超时。");
+          if (error instanceof TypeError) throw new Error("无法连接本地服务。");
+          throw error;
+        }
+        return null;
+      } finally { clearTimeout(timer); }
     }
 
-    async setDemo(patch) {
+    async setDemo(patch, options) {
       if (this.mode !== "http" || !this.token || this.closed) return null;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), options?.timeout || 6000);
       try {
         const response = await fetch("/api/demo", {
           method: "POST",
           headers: { "X-Dragon-Token": this.token, "Content-Type": "application/json" },
           body: JSON.stringify(patch || {}),
           cache: "no-store",
-          credentials: "same-origin"
+          credentials: "same-origin",
+          signal: controller.signal
         });
         if (!response.ok) return null;
         return await response.json();
       } catch (_) { return null; }
+      finally { clearTimeout(timer); }
     }
 
     resize(height) {

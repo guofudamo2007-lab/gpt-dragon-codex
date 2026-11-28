@@ -90,10 +90,31 @@ test('HTTP listener requires a capability token and rejects hostile origin / hos
   assert.equal((await fetch(transport.url + 'api/action', { method: 'POST', headers, body: JSON.stringify({ action: 'shell', args: { command: 'bad' } }) })).status, 400);
 });
 
-test('HTTP listener on 0.0.0.0 supports proxied host/iframe while still enforcing token and origin checks', async (t) => {
+test('HTTP listener rejects non-loopback host unless explicit isolated preview mode is enabled', async () => {
+  const service = serviceFixture();
+  await assert.rejects(
+    () => startHttp({ service, host: '0.0.0.0', loadPanel: async () => '<html></html>', loadPet: async () => '<html></html>' }),
+    /普通启动仅允许监听本机回环地址/,
+  );
+  await assert.rejects(
+    () => startHttp({ service, host: '0.0.0.0', allowNetworkPreview: true, demoOnly: false, loadPanel: async () => '<html></html>', loadPet: async () => '<html></html>' }),
+    /必须启用演示隔离/,
+  );
+});
+
+test('HTTP listener on 0.0.0.0 with --allow-network-preview --demo isolates Codex backend while enforcing token and origin checks', async (t) => {
   const service = serviceFixture();
   const token = 'b'.repeat(64);
-  const transport = await startHttp({ service, host: '0.0.0.0', token, loadPanel: async () => '<meta name="dragon-http-token" content="__DRAGON_HTTP_TOKEN__">' });
+  const transport = await startHttp({
+    service,
+    host: '0.0.0.0',
+    token,
+    initialDemo: true,
+    demoOnly: true,
+    allowNetworkPreview: true,
+    loadPanel: async () => '<meta name="dragon-http-token" content="__DRAGON_HTTP_TOKEN__">',
+    loadPet: async () => '<meta name="dragon-http-token" content="__DRAGON_HTTP_TOKEN__">',
+  });
   t.after(() => transport.close());
   const home = await fetch(transport.url);
   assert.equal(home.status, 200);
@@ -101,24 +122,29 @@ test('HTTP listener on 0.0.0.0 supports proxied host/iframe while still enforcin
   assert.ok(!String(home.headers.get('content-security-policy') || '').includes('frame-ancestors'));
   assert.equal((await fetch(transport.url + 'api/status')).status, 403);
   const headers = { 'X-Dragon-Token': token, 'Content-Type': 'application/json' };
-  const status = await fetch(transport.url + 'api/status', { headers });
-  assert.equal(status.status, 200);
-  const proxied = await fetch(transport.url + 'api/action', {
+  const statusRes = await fetch(transport.url + 'api/status', { headers });
+  assert.equal(statusRes.status, 200);
+  const statusJson = await statusRes.json();
+  assert.equal(statusJson.demoOnly, true);
+  assert.equal(statusJson.connection, 'disconnected');
+
+  const blockedAction = await fetch(transport.url + 'api/action', {
     method: 'POST',
     headers: { ...headers, 'X-Forwarded-Host': 'preview.example.run.app', Origin: 'https://preview.example.run.app' },
     body: JSON.stringify({ action: 'connect' }),
   });
-  assert.equal(proxied.status, 200);
-  assert.deepEqual(service.calls, ['initialize']);
-  const hostile = await fetch(transport.url + 'api/action', {
+  assert.equal(blockedAction.status, 403);
+  assert.deepEqual(service.calls, [], 'isolated preview must never invoke Codex service actions');
+
+  const hostile = await fetch(transport.url + 'api/demo', {
     method: 'POST',
     headers: { ...headers, Origin: 'https://untrusted.example' },
-    body: JSON.stringify({ action: 'start', args: {} }),
+    body: JSON.stringify({ form: 'awakened' }),
   });
   assert.equal(hostile.status, 403);
 });
 
-test('HTTP listener serves /pet companion view and token-protected /api/demo without triggering Codex tasks', async (t) => {
+test('HTTP listener serves /pet companion view, monotonic demo revisions, and blocks /api/action in demo mode', async (t) => {
   const service = serviceFixture();
   const token = 'c'.repeat(64);
   const transport = await startHttp({
@@ -137,18 +163,49 @@ test('HTTP listener serves /pet companion view and token-protected /api/demo wit
   const headers = { 'X-Dragon-Token': token, 'Content-Type': 'application/json' };
   const initial = await (await fetch(transport.url + 'api/demo', { headers })).json();
   assert.equal(initial.active, true);
+  assert.equal(initial.revision, 1);
   const updated = await fetch(transport.url + 'api/demo', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ active: true, form: 'awakened', effortIndex: 4, activity: 'completed', patCount: 2 }),
+    body: JSON.stringify({ active: false, form: 'awakened', effortIndex: 4, activity: 'completed', patCount: 2 }),
   });
   assert.equal(updated.status, 200);
   const payload = await updated.json();
+  assert.equal(payload.active, true, 'demoOnly server keeps demo active isolated');
   assert.equal(payload.form, 'awakened');
   assert.equal(payload.effortIndex, 4);
   assert.equal(payload.activity, 'completed');
   assert.equal(payload.patCount, 2);
-  assert.deepEqual(service.calls, [], 'demo sync must never invoke Codex service actions');
+  assert.equal(payload.revision, 2);
+  const blocked = await fetch(transport.url + 'api/action', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action: 'connect' }),
+  });
+  assert.equal(blocked.status, 403);
+  assert.deepEqual(service.calls, [], 'demo mode must never invoke Codex service actions');
+});
+
+test('HTTP listener returns 503 repair guidance when dist/pet.html is missing instead of falling back to panel', async (t) => {
+  const service = serviceFixture();
+  const token = 'd'.repeat(64);
+  const transport = await startHttp({
+    service,
+    token,
+    loadPanel: async () => '<html>PANEL_ONLY __DRAGON_HTTP_TOKEN__</html>',
+    loadPet: async () => {
+      const err = new Error('缺少已构建的陪伴小窗。请在插件目录运行 node scripts/build-ui.mjs。');
+      err.code = 'ENOENT';
+      throw err;
+    },
+  });
+  t.after(() => transport.close());
+  const petPage = await fetch(transport.petUrl);
+  assert.equal(petPage.status, 503);
+  const body = await petPage.text();
+  assert.ok(body.includes('dist/pet.html'));
+  assert.ok(body.includes('build-ui.mjs'));
+  assert.ok(!body.includes('PANEL_ONLY'));
 });
 
 

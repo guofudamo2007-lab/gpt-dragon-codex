@@ -29,6 +29,17 @@
       </div>
     </header>
 
+    <div class="mcp-pet-guide" id="mcp-pet-guide" hidden>
+      <div class="mcp-pet-guide-head">
+        <strong>如何打开独立陪伴小窗与 Windows 透明桌宠</strong>
+        <button type="button" class="notice-dismiss" id="mcp-guide-close" aria-label="关闭桌宠指引">×</button>
+      </div>
+      <p>当前面板运行在宿主内嵌 MCP 模式下，没有独立的本机 HTTP 端口，因此不能直接通过相对路径访问 <code>/pet</code>。请在插件安装目录执行以下任一命令打开本机小窗或透明桌宠：</p>
+      <pre>powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Demo -Pet
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 -PetOnly
+npm run demo</pre>
+    </div>
+
     <div class="notice" id="notice" role="alert" hidden>
       <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v4M10 13.4h.01"/></svg>
       <p id="notice-text"></p>
@@ -80,6 +91,7 @@
                       <span class="fx-done fx-done-2">★</span>
                       <span class="fx-done fx-done-3">✧</span>
                       <span class="fx-error">!</span>
+                      <span class="fx-unknown">?</span>
                     </div>
                     <div class="pat-hearts" id="pat-hearts" aria-hidden="true"></div>
                     <button type="button" class="pat-zone" id="pat-zone" aria-label="摸摸龙娘的头" title="点一下摸摸龙娘的头"></button>
@@ -186,7 +198,7 @@
       </details>
     </main>
 
-    <footer class="app-footer"><span>GPT 龙娘 · 独立创作 · v0.2.0</span><span id="transport-label">正在检查运行环境</span></footer>
+    <footer class="app-footer"><span>GPT 龙娘 · 独立创作 · v0.2.0-preview.2</span><span id="transport-label">正在检查运行环境</span></footer>
   </div>
   <script src="./dragon-state.js"></script>
   <script src="./bridge.js"></script>

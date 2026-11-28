@@ -54,12 +54,21 @@
   const query = new URLSearchParams(location.search);
   const bridge = new window.DragonBridge({});
   const stored = loadStoredDemo();
+  const senderId = "pet-" + Math.random().toString(36).slice(2, 10);
   const state = {
     snapshot: null,
     demo: DragonState.normalizeDemoState({
       ...stored,
       active: bridge.mode === "preview" ? true : (query.get("demo") === "1" ? true : stored.active)
     }),
+    demoOnly: false,
+    lastSyncedRevision: -1,
+    demoPostSeq: 0,
+    demoPostInFlight: false,
+    transportError: "",
+    consecutiveFailures: 0,
+    lastSuccessAt: 0,
+    stale: false,
     sizeIndex: Math.max(0, SIZES.findIndex(item => item.id === (query.get("size") || "md"))),
     bgIndex: query.get("transparent") === "1" ? 1 : query.get("chroma") === "1" ? 2 : 0,
     drawerOpen: query.get("drawer") === "1",
@@ -75,10 +84,27 @@
 
   const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("gpt-dragon-sync") : null;
 
+  function formatTime(ms) {
+    if (!ms) return "";
+    try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+    catch (_) { return ""; }
+  }
+
   function broadcastDemo() {
+    if (state.demoOnly) state.demo = { ...state.demo, active: true };
     saveStoredDemo(state.demo);
-    try { syncChannel?.postMessage({ type: "demo", payload: state.demo }); } catch (_) { /* ignore */ }
-    if (bridge.mode === "http") void bridge.setDemo(state.demo);
+    try { syncChannel?.postMessage({ type: "demo", senderId, payload: state.demo }); } catch (_) { /* ignore */ }
+    if (bridge.mode === "http") {
+      const seq = ++state.demoPostSeq;
+      state.demoPostInFlight = true;
+      void bridge.setDemo(state.demo).then(res => {
+        if (seq === state.demoPostSeq && res && typeof res.revision === "number") {
+          state.lastSyncedRevision = Math.max(state.lastSyncedRevision, res.revision);
+        }
+      }).finally(() => {
+        if (seq === state.demoPostSeq) state.demoPostInFlight = false;
+      });
+    }
   }
 
   function applyIncomingDemo(raw) {
@@ -87,7 +113,7 @@
     const patIncreased = next.patCount > state.demo.patCount;
     state.demo = {
       ...next,
-      active: bridge.mode === "preview" ? true : next.active
+      active: (bridge.mode === "preview" || state.demoOnly) ? true : next.active
     };
     saveStoredDemo(state.demo);
     render();
@@ -96,9 +122,14 @@
 
   if (syncChannel) {
     syncChannel.onmessage = event => {
-      if (event?.data?.type === "demo") applyIncomingDemo(event.data.payload);
+      if (event?.data?.type !== "demo" || event.data.senderId === senderId) return;
+      applyIncomingDemo(event.data.payload);
     };
   }
+  window.addEventListener("storage", event => {
+    if (event.key !== STORAGE_KEY || !event.newValue) return;
+    try { applyIncomingDemo(JSON.parse(event.newValue)); } catch (_) { /* ignore */ }
+  });
 
   function buildControls() {
     const effFrag = document.createDocumentFragment();
@@ -160,8 +191,9 @@
     elements.popover.hidden = !state.drawerOpen;
     elements.drawerBtn.setAttribute("aria-expanded", String(state.drawerOpen));
 
-    const connected = state.snapshot?.connection === "connected";
-    const demoActive = bridge.mode === "preview" || state.demo.active;
+    const disconnectedOrStale = bridge.mode === "http" && (state.stale || Boolean(state.transportError));
+    const connected = !disconnectedOrStale && state.snapshot?.connection === "connected";
+    const demoActive = bridge.mode === "preview" || state.demoOnly || state.demo.active;
     const levels = DragonState.PREVIEW_LEVELS;
     const selectedDemo = levels[state.demo.effortIndex] || levels[2];
     const liveEffort = state.snapshot?.effort || "";
@@ -173,12 +205,14 @@
     const liveIdx = liveEfforts.indexOf(liveEffort);
     const liveProgress = liveEfforts.length > 1 && liveIdx >= 0 ? liveIdx / (liveEfforts.length - 1) : 0;
     const demoProgress = levels.length > 1 ? state.demo.effortIndex / (levels.length - 1) : 0;
+    const rawLiveStatus = state.snapshot?.status || "idle";
+    const liveActivity = disconnectedOrStale ? "unknown" : rawLiveStatus;
 
     const visual = DragonState.resolveDragonVisual({
       preview: demoActive,
       demoForm: state.demo.form,
       demoActivity: state.demo.activity,
-      liveActivity: state.snapshot?.status || "idle",
+      liveActivity,
       selectedValue: demoActive ? selectedDemo.value : liveEffort,
       progress: demoActive ? demoProgress : liveProgress,
       connected
@@ -192,20 +226,32 @@
     elements.stage.style.setProperty("--eye-intensity", visual.eyeIntensity.toFixed(3));
     elements.stage.style.setProperty("--stage-energy", visual.stageEnergy.toFixed(3));
 
-    elements.modePill.dataset.mode = demoActive ? "demo" : "live";
+    const timeHint = state.lastSuccessAt ? "（上次同步 " + formatTime(state.lastSuccessAt) + "）" : "";
     if (demoActive) {
       const actInfo = DragonState.DEMO_ACTIVITIES.find(a => a.id === visual.activity);
-      elements.modePill.textContent = "演示 · " + selectedDemo.label + " · " + (actInfo?.label || "待机");
-      elements.caption.textContent = actInfo?.caption || "点一下摸摸龙娘的头。";
+      if (disconnectedOrStale) {
+        elements.modePill.dataset.mode = "stale";
+        elements.modePill.textContent = "演示 · 服务已失联";
+        elements.caption.textContent = "与本地服务断开" + timeHint + "，当前仅本地演示。";
+      } else {
+        elements.modePill.dataset.mode = "demo";
+        elements.modePill.textContent = "演示 · " + selectedDemo.label + " · " + (actInfo?.label || "待机");
+        elements.caption.textContent = actInfo?.caption || "点一下摸摸龙娘的头。";
+      }
+    } else if (disconnectedOrStale) {
+      elements.modePill.dataset.mode = "error";
+      elements.modePill.textContent = "服务失联 · 状态待确认";
+      elements.caption.textContent = "无法连接本地服务" + timeHint + "：" + (state.transportError || "状态已过期，等待重连。");
     } else {
+      elements.modePill.dataset.mode = "live";
       const statusText = STATUS_LABELS[visual.activity] || visual.activity;
       elements.modePill.textContent = (connected ? "真实 · " : "未连接 · ") + statusText;
       elements.caption.textContent = visual.activity === "running" ? "正在专注执行任务…" : visual.activity === "needs_input" ? "控制台有待确认请求！" : visual.activity === "completed" ? "任务已完成！" : visual.activity === "failed" ? "任务遇到错误，请查看控制台。" : connected ? "已连接独立 Codex 会话。" : "等待连接本机 Codex，或点下方「演示」。";
     }
     elements.formPill.textContent = FORM_LABELS[visual.form] || "清醒态";
 
-    elements.modeToggle.disabled = bridge.mode === "preview";
-    elements.modeToggle.textContent = bridge.mode === "preview" ? "离线演示模式" : demoActive ? "切回真实状态" : "进入外观演示";
+    elements.modeToggle.disabled = bridge.mode === "preview" || state.demoOnly;
+    elements.modeToggle.textContent = bridge.mode === "preview" ? "离线演示模式" : state.demoOnly ? "演示隔离模式" : demoActive ? "切回真实状态" : "进入外观演示";
 
     for (const btn of elements.effortChips.children) {
       btn.setAttribute("aria-pressed", String(demoActive && Number(btn.dataset.index) === state.demo.effortIndex));
@@ -291,16 +337,33 @@
     try {
       const [snapshot, demo] = await Promise.all([
         bridge.call("status", {}, { timeout: 6000 }),
-        bridge.getDemo()
+        bridge.getDemo({ throwOnError: true })
       ]);
-      if (snapshot && typeof snapshot === "object") state.snapshot = snapshot;
-      if (demo && typeof demo === "object" && demo.updatedAt) {
-        const normalized = DragonState.normalizeDemoState(demo, state.demo);
-        if (JSON.stringify(normalized) !== JSON.stringify(state.demo)) applyIncomingDemo(normalized);
+      state.consecutiveFailures = 0;
+      state.transportError = "";
+      state.stale = false;
+      state.lastSuccessAt = Date.now();
+      if (snapshot && typeof snapshot === "object") {
+        state.snapshot = snapshot;
+        state.demoOnly = Boolean(snapshot.demoOnly);
+      }
+      if (!state.demoPostInFlight && demo && typeof demo === "object") {
+        const rev = typeof demo.revision === "number" ? demo.revision : -1;
+        if (rev > state.lastSyncedRevision && (rev > 0 || demo.updatedAt)) {
+          state.lastSyncedRevision = rev;
+          applyIncomingDemo(demo);
+        }
       }
       render();
-    } catch (_) { /* Keep pet visible even if server briefly pauses. */ }
-    state.pollTimer = setTimeout(poll, 1400);
+    } catch (error) {
+      state.consecutiveFailures += 1;
+      state.transportError = error instanceof Error ? error.message : "无法连接本地服务。";
+      if (state.consecutiveFailures >= 2 || state.lastSuccessAt === 0 || (Date.now() - state.lastSuccessAt > 4000)) {
+        state.stale = true;
+      }
+      render();
+    }
+    state.pollTimer = setTimeout(poll, state.stale ? 2200 : 1200);
   }
 
   buildControls();

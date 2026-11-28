@@ -164,7 +164,10 @@ async function install(options) {
   const state = await getState(destination);
   const checks = await inspectPackage();
   const failed = checks.filter(check => !check.ok);
-  if (failed.length) throw new Error(`安装包不完整：${failed.map(check => check.name).join('、')}。请先运行 node scripts/build-ui.mjs。`);
+  if (failed.length) {
+    const details = failed.map(check => `${check.name}（${check.detail}）`).join('；');
+    throw new Error(`安装包不完整或构建产物已陈旧：${details}。请先运行 node scripts/build-ui.mjs。`);
+  }
   const cli = await resolveCodex(options.binary || state?.codexPath);
   const version = runCodex(cli, ['--version']);
   runCodex(cli, ['app-server', '--help']);

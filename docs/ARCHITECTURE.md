@@ -1,4 +1,4 @@
-# 架构与实现边界（v0.2.0-preview.1）
+# 架构与实现边界（v0.2.0-preview.2）
 
 ## 组件总览
 
@@ -14,8 +14,9 @@
 | `ui/bridge.js` | 自动选择 MCP 宿主桥接、HTTP 或纯离线外观预览模式 |
 | `ui/app.js` / `ui/index.html` | 控制台 UI、零额度演示台、鼠标跟随、摸头反馈与真实任务操作 |
 | `ui/pet.js` / `ui/pet.html` | 独立 Web 陪伴小窗，与控制台及 `/api/status`、`/api/demo` 实时同步，支持柔底／透明／绿幕与三档尺寸 |
-| `scripts/pet.ps1` | Windows 原生透明置顶可拖动桌宠（WPF `AllowsTransparency=True`），支持右键菜单与本地服务状态轮询 |
-| `scripts/build-ui.mjs` | 将脚本、样式与双立绘内联构建为单文件 `dist/panel.html` 与 `dist/pet.html` |
+| `scripts/pet.ps1` | Windows 原生透明置顶可拖动桌宠（WPF `AllowsTransparency=True`），支持右键菜单、透明度、鼠标跟随与本地服务双向同步 |
+| `scripts/build-ui.mjs` | 将脚本、样式与双立绘内联构建为单文件 `dist/panel.html` 与 `dist/pet.html`，并生成 `dist/build-manifest.json` 校验源码一致性 |
+| `scripts/pack-release.mjs` | 在产物一致性校验通过后导出干净交付目录与 `.zip` 安装包 |
 | `scripts/install.mjs` / `install.ps1` / `uninstall.ps1` / `doctor.mjs` | 环境校验、独立 marketplace 管理、官方 CLI 注册与安全卸载（不创建桌面快捷方式） |
 
 ## 一次真实任务怎样执行
@@ -44,9 +45,10 @@
 
 ## 传输安全模型
 
-- **MCP stdio**：标准输出仅传输逐行 JSON-RPC；`dragon_open` 关联 `ui://gpt-dragon-codex/panel.html`（`text/html;profile=mcp-app`）。
-- **本机 HTTP 默认模式（`127.0.0.1`）**：仅绑定回环地址，所有 `/api/*`（含 `/api/demo`）均校验进程随机令牌 `X-Dragon-Token`、Host 与同源 Origin，不开放跨站 CORS。
-- **开发预览托管模式（`--host 0.0.0.0`）**：仅用于受控容器／反代预览环境，放行代理 Host 与 iframe 内嵌预览，默认本地命令始终使用 `127.0.0.1`。
+- **MCP stdio**：标准输出仅传输逐行 JSON-RPC；`dragon_open` 关联 `ui://gpt-dragon-codex/panel.html`（`text/html;profile=mcp-app`）；UI 内嵌模式下隐藏无效 `/pet` 相对链接并提供本机桌宠启动指引。
+- **本机 HTTP 默认模式（`127.0.0.1` / `localhost` / `::1`，默认 `--port 0`）**：仅绑定回环地址，所有 `/api/*`（含 `/api/demo`）均校验进程随机令牌 `X-Dragon-Token`、Host 与同源 Origin，不开放跨站 CORS。
+- **演示模式隔离（`--demo`）**：禁用 `/api/action` 并隔离真实会话状态，`/api/demo` 带单调递增 `revision` 供跨窗口／原生桌宠无回环循环广播同步。
+- **非回环预览模式（`--host 0.0.0.0 --allow-network-preview --demo`）**：必须显式同时传入 `--allow-network-preview` 与 `--demo` 才会启动，只开放演示界面且严格禁用真实 Codex 后台操作；缺少标志直接拒绝启动。
 
 ## 当前明确不覆盖的能力
 

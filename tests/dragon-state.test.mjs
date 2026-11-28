@@ -126,3 +126,16 @@ test('nextPatMessage cycles deterministic friendly responses per form', () => {
   assert.ok(typeof first === 'string' && first.length > 0);
   assert.notEqual(first, second);
 });
+
+test('resolveMotionProfile distinguishes each form under the same activity', () => {
+  const activities = ['idle', 'running', 'needs_input', 'completed', 'failed'];
+  for (const act of activities) {
+    const sleepy = DragonState.resolveDragonVisual({ preview: true, demoForm: 'sleepy', demoActivity: act, selectedValue: 'awake', progress: 0.5 });
+    const awake = DragonState.resolveDragonVisual({ preview: true, demoForm: 'awake', demoActivity: act, selectedValue: 'awake', progress: 0.5 });
+    const awakened = DragonState.resolveDragonVisual({ preview: true, demoForm: 'awakened', demoActivity: act, selectedValue: 'max', progress: 0.75 });
+    assert.equal(sleepy.motionProfile, `sleepy-${act}`);
+    assert.equal(awake.motionProfile, `awake-${act}`);
+    assert.equal(awakened.motionProfile, `awakened-${act}`);
+    assert.equal(new Set([sleepy.motionProfile, awake.motionProfile, awakened.motionProfile]).size, 3);
+  }
+});
