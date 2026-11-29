@@ -21,6 +21,14 @@ const TEXT_INPUTS = [
 const BINARY_INPUTS = [
   'assets/dragon-awake.png',
   'assets/dragon-idle.png',
+  'assets/face-blink.png',
+  'assets/face-pat.png',
+  'assets/iris-max.png',
+  'assets/iris-ultra.png',
+  'assets/face-running.png',
+  'assets/face-completed.png',
+  'assets/face-failed.png',
+  'assets/face-needs_input.png',
 ];
 
 function sha256Buffer(buffer) {
@@ -124,7 +132,7 @@ export async function buildUi(targetRoot = root) {
   const dragonState = await readFile(path.join(targetRoot, 'ui/dragon-state.js'), 'utf8');
   const bridge = await readFile(path.join(targetRoot, 'ui/bridge.js'), 'utf8');
   const assets = [];
-  for (const asset of ['dragon-awake.png', 'dragon-idle.png']) {
+  for (const asset of BINARY_INPUTS.map(file => path.basename(file))) {
     const bytes = await readFile(path.join(targetRoot, 'assets', asset));
     assets.push([asset, `data:image/png;base64,${bytes.toString('base64')}`]);
   }

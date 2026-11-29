@@ -109,6 +109,7 @@ try {
 
     $readyFile = Join-Path ([System.IO.Path]::GetTempPath()) ("gpt-dragon-ready-" + [guid]::NewGuid().ToString('N') + '.json')
     $serverProc = $null
+    $prevReady = $env:DRAGON_READY_FILE
     $prevToken = $env:DRAGON_HTTP_TOKEN
     try {
         $serverArgs = @($serverScript, '--http', '--port', ([string]$Port), '--ready-file', $readyFile)
@@ -143,17 +144,27 @@ try {
         if ($Demo) { $petArgs += '-Demo' }
         $petArgLine = Join-WinArgs $petArgs
 
+        $env:DRAGON_READY_FILE = $readyFile
         $env:DRAGON_HTTP_TOKEN = $serverToken
-        $null = Start-Process -FilePath $psExe -ArgumentList $petArgLine -WorkingDirectory $packageRoot -PassThru
+        $null = Start-Process -WindowStyle Hidden -FilePath $psExe -ArgumentList $petArgLine -WorkingDirectory $packageRoot -PassThru
         if ($null -eq $prevToken) {
             Remove-Item Env:DRAGON_HTTP_TOKEN -ErrorAction SilentlyContinue
         } else {
             $env:DRAGON_HTTP_TOKEN = $prevToken
         }
 
-        $serverProc.WaitForExit()
-        exit $serverProc.ExitCode
+        $env:DRAGON_READY_FILE = $prevReady
+        while ($true) {
+            $serverProc.WaitForExit()
+            if ($serverProc.ExitCode -eq 0) { break }
+            Start-Sleep -Milliseconds 350
+            $serverProc = Start-Process -FilePath $nodeExecutable -ArgumentList $serverArgLine -WorkingDirectory $packageRoot -NoNewWindow -PassThru
+            Start-Sleep -Milliseconds 550
+            if ($serverProc.HasExited) { throw '本地服务重启失败，请检查上方错误。' }
+        }
+        exit 0
     } finally {
+        $env:DRAGON_READY_FILE = $prevReady
         if ($null -eq $prevToken) {
             Remove-Item Env:DRAGON_HTTP_TOKEN -ErrorAction SilentlyContinue
         } else {

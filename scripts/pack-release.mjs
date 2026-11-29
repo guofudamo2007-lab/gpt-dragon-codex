@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { copyFile, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -57,15 +57,13 @@ export async function packRelease({ outDir, createZip = true } = {}) {
     throw new Error(`构建产物未通过一致性检查，无法打包：\n- ${buildCheck.errors.join('\n- ')}`);
   }
   const pkg = JSON.parse(await readFile(join(SOURCE_ROOT, 'package.json'), 'utf8'));
-  const defaultBase = process.platform === 'win32' ? 'E:\\GPTDragonCodex-release' : join(SOURCE_ROOT, 'release');
+  const defaultBase = process.platform === 'win32' ? 'E:\\GPTDragonCodex-release' : join(dirname(SOURCE_ROOT), 'release');
   const targetDir = resolve(outDir || join(defaultBase, `gpt-dragon-codex-v${pkg.version}`));
-  if (targetDir === SOURCE_ROOT || targetDir.startsWith(SOURCE_ROOT + pathSep())) {
-    if (!targetDir.includes('test') && !targetDir.includes('release')) {
-      throw new Error('输出目录不能覆盖源码根目录。');
-    }
+  if (targetDir === SOURCE_ROOT || targetDir.startsWith(SOURCE_ROOT + pathSep()) || SOURCE_ROOT.startsWith(targetDir + pathSep())) {
+    throw new Error('交付目录必须独立于源码树。');
   }
-  await rm(targetDir, { recursive: true, force: true });
-  await mkdir(targetDir, { recursive: true });
+  await mkdir(dirname(targetDir), { recursive: true });
+  await mkdir(targetDir);
 
   const files = await collectFiles(SOURCE_ROOT);
   for (const rel of files) {
@@ -87,7 +85,7 @@ export async function packRelease({ outDir, createZip = true } = {}) {
   let zipPath = '';
   if (createZip && process.platform === 'win32') {
     zipPath = `${targetDir}.zip`;
-    await rm(zipPath, { force: true });
+    if (await lstat(zipPath).catch(error => { if (error.code !== 'ENOENT') throw error; })) throw new Error('ZIP 已存在，请选择新的导出目录。');
     const ps = spawnSync('powershell.exe', [
       '-NoProfile',
       '-ExecutionPolicy',

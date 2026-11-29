@@ -33,6 +33,10 @@ if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne [System.Threadin
     exit $LASTEXITCODE
 }
 
+Add-Type -Path (Join-Path $PSScriptRoot 'DesktopWindow.cs')
+[DragonDesktop]::EnableMonitorDpi()
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
@@ -93,8 +97,8 @@ $xaml = @"
         Title="龙龙 · 陪伴小窗"
         Width="$($initialPx + 44)" Height="$($initialPx + 70)"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        Topmost="True" ResizeMode="NoResize" ShowInTaskbar="True">
-  <Grid x:Name="RootGrid" Background="Transparent">
+        Topmost="True" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False">
+  <Grid x:Name="RootGrid">
     <Grid.RowDefinitions>
       <RowDefinition Height="30"/>
       <RowDefinition Height="*"/>
@@ -119,6 +123,18 @@ $xaml = @"
       <Image x:Name="IdleImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Opacity="1"/>
       <Image x:Name="AwakeImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Opacity="0"/>
 
+      <Image x:Name="FaceImage" Stretch="Uniform" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <Viewbox IsHitTestVisible="False">
+        <Canvas Width="1254" Height="1254">
+          <Canvas x:Name="Dust" Opacity="0">
+            <Ellipse Canvas.Left="309" Canvas.Top="598" Width="7" Height="7" Fill="#D7B8FF"/>
+            <Ellipse Canvas.Left="987" Canvas.Top="712" Width="9" Height="9" Fill="#CCAAFF"/>
+            <Ellipse Canvas.Left="388" Canvas.Top="900" Width="6" Height="6" Fill="#DDBAFF"/>
+            <Ellipse Canvas.Left="875" Canvas.Top="248" Width="7" Height="7" Fill="#C4A2FF"/>
+          </Canvas>
+          <TextBlock x:Name="PatHeart" Canvas.Left="780" Canvas.Top="236" Text="♡" FontSize="78" FontWeight="Bold" Foreground="#F384AE" Opacity="0"/>
+        </Canvas>
+      </Viewbox>
       <Canvas x:Name="OverlayCanvas" Width="$initialPx" Height="$initialPx" IsHitTestVisible="False">
         <Canvas x:Name="EyeLayerCanvas" Width="$initialPx" Height="$initialPx">
           <Canvas.RenderTransform>
@@ -139,11 +155,18 @@ $xaml = @"
           </Ellipse>
 
           <Ellipse x:Name="LeftEyeCore" Opacity="0">
-            <Ellipse.Effect><BlurEffect Radius="2.5"/></Ellipse.Effect>
+            <Ellipse.Effect><BlurEffect Radius="1.1"/></Ellipse.Effect>
           </Ellipse>
           <Ellipse x:Name="RightEyeCore" Opacity="0">
-            <Ellipse.Effect><BlurEffect Radius="2.5"/></Ellipse.Effect>
+            <Ellipse.Effect><BlurEffect Radius="1.1"/></Ellipse.Effect>
           </Ellipse>
+          <Image x:Name="IrisPlate" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <Viewbox x:Name="StarField" Stretch="Fill" Opacity="0">
+            <Canvas Width="1254" Height="1254">
+              <Path Canvas.Left="531" Canvas.Top="500" Data="M 0,-51 L 3,-5 60,0 3,4 0,50 -3,4 -58,0 -3,-5 Z" Fill="White"/>
+              <Path Canvas.Left="712" Canvas.Top="500" Data="M 0,-51 L 3,-5 60,0 3,4 0,50 -3,4 -58,0 -3,-5 Z" Fill="White"/>
+            </Canvas>
+          </Viewbox>
         </Canvas>
 
         <Border x:Name="StatusBadge" CornerRadius="99" Padding="7,1" Opacity="0"
@@ -193,6 +216,16 @@ $bubbleText     = $window.FindName('BubbleText')
 $footerPill     = $window.FindName('FooterPill')
 $footerText     = $window.FindName('FooterText')
 
+$faceImage = $window.FindName('FaceImage')
+$starField = $window.FindName('StarField')
+$irisPlate = $window.FindName('IrisPlate')
+$irises = @{max=New-BitmapSource (Join-Path $packageRoot 'assets\iris-max.png'); ultra=New-BitmapSource (Join-Path $packageRoot 'assets\iris-ultra.png')}
+$patHeart = $window.FindName('PatHeart')
+$dust = $window.FindName('Dust')
+$faces = @{}
+foreach ($face in @('pat','blink','running','failed','needs_input','completed')) {
+    $faces[$face] = New-BitmapSource (Join-Path $packageRoot "assets\face-$face.png")
+}
 $idleImage.Source = $idleBitmap
 $awakeImage.Source = $awakeBitmap
 
@@ -247,7 +280,6 @@ $state = @{
     LiveConn            = 'disconnected'
     ServerConn          = if ($hasServer) { 'connecting' } else { 'offline' } # connecting | online | disconnected | offline
     ServerDemoOnly      = $false
-    ConsecutiveFailures = 0
     LastSuccessTime     = $null
     LastSyncedRevision  = -1
     PendingDemoPost     = $false
@@ -290,8 +322,10 @@ function Update-EyeLayout([double]$px) {
     $lx = $px * 0.4237
     $rx = $px * 0.5681
     $ey = $px * 0.3989
-    $cw = $px * 0.056
-    $ch = $px * 0.051
+    $irisPlate.Width = $px; $irisPlate.Height = $px
+    $starField.Width = $px; $starField.Height = $px
+    $cw = $px * 0.041
+    $ch = $px * 0.033
     $hw = $cw * 2.85
     $hh = $ch * 1.65
     $rw = $cw * 5.3
@@ -318,6 +352,7 @@ function Update-EyeLayout([double]$px) {
 
 function Apply-Size([string]$key) {
     $px = $sizeMap[$key]
+    $state.SizeKey = $key
     $state.SpritePx = $px
     $stageGrid.Width = $px; $stageGrid.Height = $px
     $overlayCanvas.Width = $px; $overlayCanvas.Height = $px
@@ -392,6 +427,7 @@ function Apply-VisualAppearance {
     $idleImage.Opacity  = if ($useIdle) { 1.0 } else { 0.0 }
     $awakeImage.Opacity = if ($useIdle) { 0.0 } else { 1.0 }
 
+    $irisPlate.Source = $irises[$state.EyeLevel]
     $intensity = Clamp-Double ([double]$state.EyeIntensity) 0.0 1.0
     if ($state.EyeLevel -eq 'ultra') {
         $leftEyeCore.Opacity = 1.0; $rightEyeCore.Opacity = 1.0
@@ -424,12 +460,8 @@ function Apply-VisualAppearance {
     if ($state.HasServer -and $state.ServerConn -eq 'disconnected') {
         $footerPill.BorderBrush = '#D0B66774'
         $footerText.Foreground = '#9B4857'
-        if ($state.DemoMode) {
-            $footerText.Text = "演示(服务失联) · $formCn · $actCn$glowCn"
-        } else {
-            $timeHint = if ($null -ne $state.LastSuccessTime) { " · $($state.LastSuccessTime.ToString('HH:mm:ss'))" } else { '' }
-            $footerText.Text = "服务已失联 · 状态待确认$timeHint"
-        }
+        $timeHint = if ($null -ne $state.LastSuccessTime) { " · 上次 $($state.LastSuccessTime.ToString('HH:mm:ss'))" } else { '' }
+        $footerText.Text = "服务已失联 · 状态待确认$timeHint"
         $window.ToolTip = if ($null -ne $state.LastSuccessTime) { "与本地服务断开，上次同步时间：$($state.LastSuccessTime.ToString('HH:mm:ss'))" } else { '暂未连接到底层本地服务' }
     } else {
         $footerPill.BorderBrush = '#CCDAD1EC'
@@ -468,7 +500,7 @@ function Send-DemoSync {
 }
 
 function Trigger-Pat([bool]$broadcast = $true) {
-    $state.PatTicks = 18
+    $state.PatTicks = 24
     $state.BubbleTicks = 78
     $lines = $patLinesByForm[$state.Form]
     if ($null -eq $lines) { $lines = $patLinesByForm['awake'] }
@@ -500,11 +532,13 @@ $effortMenu = New-Object System.Windows.Controls.MenuItem; $effortMenu.Header = 
 for ($i = 0; $i -lt $previewLevels.Count; $i++) {
     $idx = $i
     $lvl = $previewLevels[$i]
-    Add-MenuAction $effortMenu "$($lvl.Label) ($($lvl.Value))" {
-        Set-DemoSelection $state.DemoForm $idx $state.Activity
+    $entry = Add-MenuAction $effortMenu "$($lvl.Label) ($($lvl.Value))" {
+        param($sender,$e)
+        Set-DemoSelection $state.DemoForm ([int]$sender.Tag) $state.Activity
         Apply-VisualAppearance
         Send-DemoSync
-    }.GetNewClosure() | Out-Null
+    }
+    $entry.Tag = $idx
 }
 [void]$menu.Items.Add($effortMenu)
 
@@ -548,10 +582,12 @@ foreach ($opt in @(
     $opItem.Header = $opt.Label
     $opItem.IsCheckable = $true
     $opItem.IsChecked = ($val -eq 1.0)
+    $opItem.Tag = $val
     $opItem.Add_Click({
-        $window.Opacity = $val
-        foreach ($other in $opacityItems) { $other.IsChecked = ($other -eq $opItem) }
-    }.GetNewClosure())
+        param($sender,$e)
+        $window.Opacity = [double]$sender.Tag
+        foreach ($other in $opacityItems) { $other.IsChecked = ($other -eq $sender) }
+    })
     [void]$opacityMenu.Items.Add($opItem)
     $opacityItems += $opItem
 }
@@ -606,22 +642,82 @@ Add-MenuAction $menu '打开控制台面板' {
 Add-MenuAction $menu '退出陪伴小窗' { $window.Close() } | Out-Null
 $window.ContextMenu = $menu
 
-# Drag vs Head-Pat click handling
+. (Join-Path $PSScriptRoot 'pet-desktop.ps1')
+
 $window.Add_MouseLeftButtonDown({
-    param($sender, $e)
-    $startPos = [System.Windows.Point]$e.GetPosition($window)
+    param($sender,$e)
+    $state.DragOrigin = [Windows.Forms.Cursor]::Position
+    [void]$window.CaptureMouse()
+})
+$window.Add_MouseMove({
+    param($sender,$e)
+    if ($null -eq $state.DragOrigin -or $e.LeftButton -ne 'Pressed') { return }
+    $pos = [Windows.Forms.Cursor]::Position
+    $delta = [Windows.Forms.SystemInformation]::DragSize
+    if ([Math]::Abs($pos.X-$state.DragOrigin.X) -lt $delta.Width -and [Math]::Abs($pos.Y-$state.DragOrigin.Y) -lt $delta.Height) { return }
+    $state.DragOrigin = $null
+    $window.ReleaseMouseCapture()
     try { $window.DragMove() } catch {}
-    $endPos = [System.Windows.Point]$e.GetPosition($window)
-    if ([Math]::Abs($endPos.X - $startPos.X) -lt 4 -and [Math]::Abs($endPos.Y - $startPos.Y) -lt 4) {
-        if ($startPos.Y -lt ($window.Height * 0.60)) { Trigger-Pat $true }
-    }
+    $rect = Get-PetRect
+    Place-Pet $rect.Left $rect.Top $true
+    Save-PetPreferences
+})
+$window.Add_MouseLeftButtonUp({
+    param($sender,$e)
+    if ($null -eq $state.DragOrigin) { return }
+    $state.DragOrigin = $null
+    $window.ReleaseMouseCapture()
+    $pt = $e.GetPosition($stageGrid)
+    if ($pt.X -gt $stageGrid.Width*0.24 -and $pt.X -lt $stageGrid.Width*0.76 -and $pt.Y -lt $stageGrid.Height*0.47 -and $pt.Y -ge 0) { Trigger-Pat }
 })
 
 # Lightweight 30 FPS Procedural Animation & Damped Mouse Follow Timer
 $timer = New-Object System.Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromMilliseconds(33)
 $timer.Add_Tick({
-    $state.Phase += 0.085
+    $now = $clock.ElapsedMilliseconds
+    $elapsed = [Math]::Min(140, $now - $state.LastTick)
+    $state.LastTick = $now
+    $state.Phase += 0.00258 * $elapsed
+    $cursor = [Windows.Forms.Cursor]::Position
+    $busy = $state.Form -eq 'awakened' -or $state.Activity -notin @('idle','unknown') -or $state.PatTicks -gt 0 -or $state.BubbleTicks -gt 0 -or $now -lt $state.OpenEyesAt -or ($state.MouseFollow -and $cursor -ne $state.LastPointer)
+    $state.LastPointer = $cursor
+    $interval = if ($busy) { 32 } else { 100 }
+    if ($timer.Interval.TotalMilliseconds -ne $interval) { $timer.Interval = [TimeSpan]::FromMilliseconds($interval) }
+    if ($now -ge $state.NextScreenCheck -and $null -eq $state.DragOrigin) {
+        $rect = Get-PetRect
+        Place-Pet $rect.Left $rect.Top $false
+        $state.NextScreenCheck = $now + 5000
+    }
+    if ($now -ge $state.NextBlink) {
+        $state.OpenEyesAt = $now + 130
+        if (-not $state.DoubleBlink -and (Get-Random -Maximum 100) -lt 17) {
+            $state.DoubleBlink = $true; $state.NextBlink = $now + 295
+        } else {
+            $state.DoubleBlink = $false; $state.NextBlink = $now + (Get-Random -Minimum 2400 -Maximum 7000)
+        }
+    }
+    $facial = if ($state.PatTicks -gt 0) { 'pat' } elseif ($state.Form -ne 'sleepy' -and $now -lt $state.OpenEyesAt) { 'blink' } elseif ($state.Form -ne 'sleepy' -and $faces.ContainsKey($state.Activity)) { $state.Activity } else { '' }
+    if ($state.Face -ne $facial) {
+        $state.Face = $facial
+        $faceImage.Source = if ($facial) { $faces[$facial] } else { $null }
+    }
+    $eyeLayerCanvas.Opacity = if ($facial -in @('pat','blink')) { 0 } else { 1 }
+    $ultra = $state.EyeLevel -eq 'ultra'
+    $starField.Opacity = if ($ultra) { 0.88 + 0.12 * [Math]::Sin($state.Phase*2.1) } else { 0 }
+    $dust.Opacity = if ($ultra) { 0.55 + 0.35 * [Math]::Sin($state.Phase) } else { 0 }
+    $patHeart.Opacity = $state.PatTicks / 24.0
+    if ($state.PatTicks -gt 0) { [Windows.Controls.Canvas]::SetTop($patHeart,140 + 4*$state.PatTicks) }
+    $signature = "$($state.Activity)/$($state.Form)/$($state.ServerConn)/$($state.EyeLevel)"
+    if ($signature -ne $state.LastAppearance) {
+        $state.LastAppearance = $signature
+        $state.FooterUntil = $now + 2600
+    }
+    Update-Footer
+    if ($state.NoticeUntil -gt 0 -and $now -ge $state.NoticeUntil) {
+        $state.NoticeUntil = 0
+        $alertPopup.IsOpen = $false
+    }
     $t = $state.Phase
     $tx = 0.0; $ty = 0.0; $rot = 0.0; $sx = 1.0; $sy = 1.0
 
@@ -704,18 +800,9 @@ $timer.Add_Tick({
     if ($state.MouseFollow -and $window.IsVisible) {
         $pt = New-Object DragonNativeMouse+POINT
         if ([DragonNativeMouse]::GetCursorPos([ref]$pt)) {
-            $src = [System.Windows.PresentationSource]::FromVisual($window)
-            $dipX = [double]$pt.X
-            $dipY = [double]$pt.Y
-            if ($null -ne $src -and $null -ne $src.CompositionTarget) {
-                $dipPt = $src.CompositionTarget.TransformFromDevice.Transform((New-Object System.Windows.Point($pt.X, $pt.Y)))
-                $dipX = $dipPt.X
-                $dipY = $dipPt.Y
-            }
-            $cx = $window.Left + ($window.Width / 2.0)
-            $cy = $window.Top + ($window.Height * 0.44)
-            $dx = $dipX - $cx
-            $dy = $dipY - $cy
+            $local = $window.PointFromScreen((New-Object Windows.Point($pt.X,$pt.Y)))
+            $dx = $local.X - $window.ActualWidth * 0.5
+            $dy = $local.Y - $window.ActualHeight * 0.44
             $dist = [Math]::Sqrt($dx * $dx + $dy * $dy)
             if ($dist -lt 620.0) {
                 $nx = Clamp-Double ($dx / 240.0) -1.0 1.0
@@ -735,7 +822,7 @@ $timer.Add_Tick({
     $state.FollowEyeY   += ($targetEyeY - $state.FollowEyeY) * 0.16
 
     if ($state.PatTicks -gt 0) {
-        $p = $state.PatTicks / 18.0
+        $p = $state.PatTicks / 24.0
         $squish = [Math]::Sin($p * [Math]::PI) * 0.08
         $sx += $squish
         $sy -= $squish
@@ -765,11 +852,24 @@ $pollStartTimer = $null
 $pollCheckTimer = $null
 if ($state.HasServer) {
     $httpClient = New-Object System.Net.Http.HttpClient
-    $httpClient.Timeout = [TimeSpan]::FromSeconds(3)
+    $httpClient.Timeout = [TimeSpan]::FromMilliseconds(1250)
     $httpClient.DefaultRequestHeaders.Add('X-Dragon-Token', $env:DRAGON_HTTP_TOKEN)
     $baseUrl = $ServerUrl.TrimEnd('/')
 
     $startPollCycle = {
+        # The launcher reuses this private rendezvous file across child restarts.
+        if ($state.ServerConn -eq 'disconnected' -and $env:DRAGON_READY_FILE) {
+            try {
+                $pair = Get-Content -LiteralPath $env:DRAGON_READY_FILE -Raw -Encoding UTF8 | ConvertFrom-Json
+                $uri = [Uri]$pair.url
+                if ($uri.Scheme -eq 'http' -and $uri.Host -eq '127.0.0.1' -and $pair.token -match '^[a-fA-F0-9]{32,}$' -and ([bool]$pair.demoOnly -eq $Demo.IsPresent)) {
+                    $script:ServerUrl = $uri.AbsoluteUri
+                    $script:baseUrl = $uri.GetLeftPart([UriPartial]::Authority)
+                    $httpClient.DefaultRequestHeaders.Remove('X-Dragon-Token') | Out-Null
+                    $httpClient.DefaultRequestHeaders.Add('X-Dragon-Token',[string]$pair.token)
+                }
+            } catch { }
+        }
         if ($null -eq $state.StatusGetTask) {
             try { $state.StatusGetTask = $httpClient.GetStringAsync("$baseUrl/api/status") } catch {}
         }
@@ -779,7 +879,7 @@ if ($state.HasServer) {
     }
 
     $pollCheckTimer = New-Object System.Windows.Threading.DispatcherTimer
-    $pollCheckTimer.Interval = [TimeSpan]::FromMilliseconds(180)
+    $pollCheckTimer.Interval = [TimeSpan]::FromMilliseconds(100)
     $pollCheckTimer.Add_Tick({
         if ($null -ne $state.DemoPostTask -and $state.DemoPostTask.IsCompleted) {
             try {
@@ -803,12 +903,14 @@ if ($state.HasServer) {
                 $snap = $statusRaw | ConvertFrom-Json
                 $demoPayload = $demoRaw | ConvertFrom-Json
 
-                $state.ConsecutiveFailures = 0
+                $recovering = $state.ServerConn -eq 'disconnected'
+                if ($recovering) { $state.LastSyncedRevision = -1 }
                 $state.ServerConn = 'online'
                 $state.LastSuccessTime = [DateTime]::Now
                 $state.ServerDemoOnly = [bool](Get-SafeProp $snap 'demoOnly' $false)
                 $state.LiveConn = [string](Get-SafeProp $snap 'connection' 'disconnected')
 
+                Notify-Task $snap
                 $demoActive = [bool](Get-SafeProp $demoPayload 'active' $false)
                 if ($state.ServerDemoOnly) { $demoActive = $true }
                 $rev = [int](Get-SafeProp $demoPayload 'revision' 0)
@@ -862,16 +964,10 @@ if ($state.HasServer) {
                 }
                 Apply-VisualAppearance
             } catch {
-                $state.ConsecutiveFailures++
-                $elapsedMs = if ($null -ne $state.LastSuccessTime) { ([DateTime]::Now - $state.LastSuccessTime).TotalMilliseconds } else { 99999 }
-                if ($state.ConsecutiveFailures -ge 2 -or $null -eq $state.LastSuccessTime -or $elapsedMs -gt 4000) {
-                    $state.ServerConn = 'disconnected'
-                    $state.LiveConn = 'disconnected'
-                    if (-not $state.DemoMode) {
-                        $state.Activity = 'unknown'
-                    }
-                    Apply-VisualAppearance
-                }
+                $state.ServerConn = 'disconnected'
+                $state.LiveConn = 'disconnected'
+                $state.Activity = 'unknown'
+                Apply-VisualAppearance
             } finally {
                 $state.StatusGetTask = $null
                 $state.DemoGetTask = $null
@@ -880,7 +976,7 @@ if ($state.HasServer) {
     })
 
     $pollStartTimer = New-Object System.Windows.Threading.DispatcherTimer
-    $pollStartTimer.Interval = [TimeSpan]::FromMilliseconds(1000)
+    $pollStartTimer.Interval = [TimeSpan]::FromMilliseconds(700)
     $pollStartTimer.Add_Tick($startPollCycle)
     $pollCheckTimer.Start()
     $pollStartTimer.Start()

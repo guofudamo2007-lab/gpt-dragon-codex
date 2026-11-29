@@ -1,4 +1,4 @@
-# 架构与实现边界（v0.2.0-preview.2）
+# 架构与实现边界（v0.3.0）
 
 ## 组件总览
 
@@ -15,7 +15,7 @@
 | `ui/app.js` / `ui/index.html` | 控制台 UI、零额度演示台、鼠标跟随、摸头反馈与真实任务操作 |
 | `ui/pet.js` / `ui/pet.html` | 独立 Web 陪伴小窗，与控制台及 `/api/status`、`/api/demo` 实时同步，支持柔底／透明／绿幕与三档尺寸 |
 | `scripts/pet.ps1` | Windows 原生透明置顶可拖动桌宠（WPF `AllowsTransparency=True`），支持右键菜单、透明度、鼠标跟随与本地服务双向同步 |
-| `scripts/build-ui.mjs` | 将脚本、样式与双立绘内联构建为单文件 `dist/panel.html` 与 `dist/pet.html`，并生成 `dist/build-manifest.json` 校验源码一致性 |
+| `scripts/build-ui.mjs` | 将脚本、样式、立绘、表情差分与光核内联构建为单文件 `dist/panel.html` 与 `dist/pet.html`，并生成 `dist/build-manifest.json` 校验源码一致性 |
 | `scripts/pack-release.mjs` | 在产物一致性校验通过后导出干净交付目录与 `.zip` 安装包 |
 | `scripts/install.mjs` / `install.ps1` / `uninstall.ps1` / `doctor.mjs` | 环境校验、独立 marketplace 管理、官方 CLI 注册与安全卸载（不创建桌面快捷方式） |
 
@@ -41,7 +41,13 @@
 
 - 角色舞台使用多层嵌套变换（`.dragon-motion-layer` → `.dragon-pat-layer` → `.dragon-tilt-layer` → `.dragon-rig`），避免呼吸动画、摸头挤压和鼠标倾斜互相覆盖 `transform`。
 - 鼠标跟随使用阻尼 `requestAnimationFrame` 循环，到达目标值后自动停止调度，静止时 **0% 持续 JS 帧开销**。
-- Windows 原生桌宠 `scripts/pet.ps1` 使用 30fps `DispatcherTimer` 驱动轻量化 WPF 位移与径向光晕，不依赖浏览器进程或第三方运行时。
+- Windows 原生桌宠 `scripts/pet.ps1` 在高能态或交互时约 31fps、静止待机时约 10fps，按经过时间驱动 WPF 位移和光效。
+
+## 连播、桌面与恢复
+
+服务接收经原有令牌和同源校验的 `POST /api/demo` 连播命令。七个镜头共享 `SHOW` 与 `showFrame`，每镜 2750ms。服务器计时，发起的网页关闭后其他窗口继续播放。手动调整会取消服务端连播。离线 HTML 使用同一镜头表和本地定时器。
+
+表情差分、双眼光核和立绘共用 1254 单位正方形舞台。WPF 的偏好与托盘交互在 `scripts/pet-desktop.ps1`。原生定位通过 `DesktopWindow.cs` 按显示器工作区的物理像素吸附和纠偏，指针经 WPF 的 PointFromScreen 转回局部坐标。HttpClient 并行读取状态与演示，单次超时 1250ms、每 700ms 发起轮询、每 100ms 检查完成。重启后从本次启动器提供的就绪文件重新取得回环端口与令牌。
 
 ## 传输安全模型
 

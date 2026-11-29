@@ -11,7 +11,7 @@ import { DragonService } from './src/service.mjs';
 
 export const ROOT = path.dirname(fileURLToPath(import.meta.url));
 export const PANEL_URI = 'ui://gpt-dragon-codex/panel.html';
-export const VERSION = '0.2.0-preview.2';
+export const VERSION = '0.3.0';
 const emptyInput = { type: 'object', properties: {}, additionalProperties: false };
 const appOnly = { ui: { visibility: ['app'] } };
 const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
@@ -219,6 +219,18 @@ export async function startHttp({
     revision: (initialDemo || demoOnly) ? 1 : 0,
     updatedAt: (initialDemo || demoOnly) ? new Date().toISOString() : null,
   };
+  let showTimer;
+  function stopShow() {
+    clearTimeout(showTimer);
+    demoState = { ...demoState, showStep: -1, revision: demoState.revision + 1 };
+  }
+  function advanceShow(step) {
+    if (step === DragonState.SHOW.length) { stopShow(); return; }
+    demoState = { ...demoState, ...DragonState.showFrame(step, demoState), showStep: step,
+      revision: demoState.revision + 1, updatedAt: new Date().toISOString() };
+    showTimer = setTimeout(() => advanceShow(step + 1), DragonState.SHOT_MS);
+    showTimer.unref();
+  }
   let base = '';
   const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -288,10 +300,15 @@ export async function startHttp({
         if (!String(req.headers['content-type'] || '').startsWith('application/json')) { json(415, { error: '需要 application/json。' }); return; }
         const body = await readJsonBody(req);
         if (!body || typeof body !== 'object' || Array.isArray(body)) { json(400, { error: '演示参数必须是对象。' }); return; }
+        clearTimeout(showTimer);
+        if (body.playback === 'start' || body.playback === 'stop') {
+          if (body.playback === 'start') advanceShow(0); else stopShow();
+          json(200, demoState); return;
+        }
         const normalized = DragonState.normalizeDemoState(body, demoState);
         if (demoOnly) normalized.active = true;
         demoState = {
-          ...normalized,
+          ...normalized, showStep: -1,
           demoOnly: Boolean(demoOnly),
           revision: demoState.revision + 1,
           updatedAt: new Date().toISOString(),
@@ -325,7 +342,7 @@ export async function startHttp({
     demoOnly: Boolean(demoOnly),
     token,
     server,
-    close: async () => { await service.close(); server.closeAllConnections?.(); await new Promise(resolve => server.close(resolve)); },
+    close: async () => { clearTimeout(showTimer); await service.close(); server.closeAllConnections?.(); await new Promise(resolve => server.close(resolve)); },
   };
 }
 

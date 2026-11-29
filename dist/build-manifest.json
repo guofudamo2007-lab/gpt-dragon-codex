@@ -1,28 +1,36 @@
 {
   "format": 1,
-  "version": "0.2.0-preview.2",
-  "sourceHash": "9bd854aa2515490d7d2487ab0fab8f204d93034856088aa98411b91efeb9e708",
+  "version": "0.3.0",
+  "sourceHash": "6fa9ad428e376bcd5258e41dacba8bf60b6d0d0b9a35bc2166ea407bdc572795",
   "files": {
     "dist/panel.html": {
-      "sha256": "12c6733245a0c8cba9d9d29d9cbed9685ca741cffecf626fefc1badbeef703ef",
-      "bytes": 3752979
+      "sha256": "09d5357528d4ea7698cd2a2debaeb7063363814ad181cffb2227f94b423c56c2",
+      "bytes": 4283293
     },
     "dist/pet.html": {
-      "sha256": "59aec326ca441b41abb064956a691db8ee7d72c2f4ae41fd74b61a79244a231e",
-      "bytes": 3722799
+      "sha256": "f508b7702e520bbf95b5fd5953cb00c0e85307299fa4a9e43d2ea205b8e1af0a",
+      "bytes": 4253373
     }
   },
   "inputs": {
-    "package.json": "6ad196c8e8d92405cdb4e547b6c36d6c5bfb6fc29a3fece1ea9fbcf44c954fb6",
-    "plugin.json": "9cb94fa13b2ab09d0c93acd70d4f6cf7593d51da18d1f7401beb52dbd86f774c",
-    "ui/index.html": "13bbce11da2db378c417d9a22ea4167393b540277428e7902dd782d220c6337d",
-    "ui/pet.html": "b3902d40dcd510f0afa6664061405313ce0b936f693d3b9e31564df542d1da48",
-    "ui/app.js": "b77e0d40b72729f8baced81e17f37dac18e08b442e61d38897f17227c422f6b1",
-    "ui/pet.js": "24868d865bd711755778773f8d6bd2da06b3e86a50889d82955ba2c4bc92ba70",
-    "ui/bridge.js": "a6d06575ec95c9b23202970b8de46118ae3de141339bb35283e9f73218577166",
-    "ui/dragon-state.js": "a1828c9e24517d6638a9ddbc0ce2efd797d627f2e7d110c9ee4e4658b9c84c32",
-    "ui/style.css": "27874ed02b4b6a2022d4c737c04f31f73b20b74c5760fa6c4b6904d595bde84e",
-    "assets/dragon-awake.png": "e50a7fa138952c412024bdd56305e49915a9fb0d4d550614caf8cca0df7596b1",
-    "assets/dragon-idle.png": "7eef9c361f25e72da9b79d58c146cd6d6e1808f2797288ae57293e6af3ecc448"
+    "package.json": "51b905988f609139649f4b4e937724798d91e3b0bc6ec022ae308f6eb7866bf0",
+    "plugin.json": "5881c00ba9640d9fda12c3c348b4a7f495e381e006069678c819630512c42213",
+    "ui/index.html": "555f02c2e35ee6dc4865af0e080e24ee572eac8389f5677beac2eb07fd5506f9",
+    "ui/pet.html": "37a98061a207e03f8979543e687bb46cc4921815bfe9143cdfd0a66934332aee",
+    "ui/app.js": "aa64a51701a12fe0a5ad141714c82a9c6f78d9536899199576ee9cced6819c09",
+    "ui/pet.js": "0c8f573eb75036a8a91487be5c5d1b5c7ed6b1bb8434a3b6bb109a7018b593ed",
+    "ui/bridge.js": "9d99d6677ad055c64674209c74262c6ffecb14d08b4014ea5a286ac3b4713094",
+    "ui/dragon-state.js": "27688e565df624efa5bef7fa06338cfaa58d5ba9a1a4cefb86356c3248142362",
+    "ui/style.css": "9ccabbf45438422e419819ae40af1cde4686a02a1a57f3f83b6bbdeabbc54d1c",
+    "assets/dragon-awake.png": "b1668f25505852f33a1f19152922e3ef58b6e9183c17de9b88ccfa47abea10a4",
+    "assets/dragon-idle.png": "f368b1b680c447175859397dc08e716132dcfa49094d24259330e6914710aa88",
+    "assets/face-blink.png": "8f945084cf91122e3287ceefcbb1ad757fd2bfbd9c504ca6ad443f81c522439b",
+    "assets/face-pat.png": "dc66cea749f613c23ed4599d595a72c74834a8a3476d03511689b7600c219026",
+    "assets/iris-max.png": "2467cceb2feddccc47095627f64d0acde599a353b5861c2cae4f33b380aa6171",
+    "assets/iris-ultra.png": "84becc238753c2129f73e72b9d485f1f700dcbdb11be30f6995c7cf16f5dae10",
+    "assets/face-running.png": "2d278f24f4735ce8bc62b5b0698313398f19be1de70b85ff296aca9ddde710eb",
+    "assets/face-completed.png": "a1dcecb50a5c75911125112341fe9db65a45f6bac725078247fa672100e38481",
+    "assets/face-failed.png": "35ed40ea35de2ac601572a129657267f10f4983606829109607cc1aa9198eb9e",
+    "assets/face-needs_input.png": "be50461468e489840709dc3e9391b209571f2afd39a055dd05b79feb0305a9b9"
   }
 }

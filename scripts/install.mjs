@@ -1,8 +1,8 @@
-import { copyFile, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, mkdtemp, rm, readFile, readdir, realpath, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { inspectPackage, requireSupportedNode, resolveCodex, runCodex } from './doctor.mjs';
 
 const SOURCE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,6 +69,10 @@ async function safeChild(root, child, { allowMissing = false } = {}) {
   const actual = await realpath(current);
   if (!inside(root, actual)) throw new Error(`安装文件通过链接指向其他目录：${child}`);
   return path;
+}
+
+async function safeChildOrNew(destination, file) {
+  return await exists(destination) ? safeChild(destination, file, { allowMissing: true }) : join(destination, file);
 }
 
 async function getState(destination) {
@@ -183,13 +187,22 @@ async function install(options) {
       throw new Error('本安装目录中的 marketplace 内容已改变；不会覆盖额外插件或配置。');
     }
   }
+  const newVersion = (await readJson(join(SOURCE_ROOT, 'package.json'))).version;
+  const files = await sourceFiles();
+  const managed = new Set((state?.managedFiles || []).map(file => normalize(join(destination, file))));
+  for (const file of files) {
+    const target = await safeChildOrNew(destination, join('plugins', OWNER, file));
+    if (await exists(target) && !managed.has(normalize(target))) {
+      throw new Error("升级目标含有未登记的同名文件，已保留：" + file);
+    }
+  }
+  console.log(state ? `升级：${state.version} → ${newVersion}` : `安装：${newVersion}`);
   console.log(`Node.js：${process.execPath}\nCodex：${cli.binary}\nCLI 版本：${version}\n安装目录：${destination}`);
   if (options.dryRun) {
     console.log(`\n检查通过。计划：复制插件 → 写入本机启动路径${options.prepareOnly ? ' → 完成准备（不注册）' : ` → codex plugin marketplace add <安装目录> → codex plugin add ${PLUGIN_ID}`}。\n这是 dry-run，没有写入文件或更改 Codex 配置。`);
     return;
   }
 
-  const files = await sourceFiles();
   const pluginDir = join(destination, 'plugins', OWNER);
   const wrapper = process.platform === 'win32' ? 'scripts/launch.cmd' : 'scripts/launch.sh';
   const managedFiles = [...new Set([
@@ -212,25 +225,54 @@ async function install(options) {
     managedFiles,
   };
   await mkdir(destination, { recursive: true });
-  await writeJson(join(destination, MARKER), record);
-  for (const path of files) {
-    const target = await safeChild(destination, join('plugins', OWNER, path), { allowMissing: true });
-    await mkdir(dirname(target), { recursive: true });
-    await copyFile(join(SOURCE_ROOT, path), target);
+  const stage = await mkdtemp(join(destination, '.gpt-dragon-stage-'));
+  const stagedPlugin = join(stage, 'plugins', OWNER);
+  const replaced = [];
+  let preserveBackups = false;
+  try {
+    for (const file of files) {
+      const target = join(stagedPlugin, file);
+      await mkdir(dirname(target), { recursive: true });
+      await copyFile(join(SOURCE_ROOT, file), target);
+    }
+    await writeFile(join(stagedPlugin, wrapper), launcherText(), { mode: 0o700 });
+    const mcp = await readJson(join(stagedPlugin, 'mcp.json'));
+    mcp.mcpServers['gpt-dragon'] = {
+      type: 'stdio', command: './' + wrapper.replaceAll('\\', '/'),
+      args: ['--stdio'], cwd: '${PLUGIN_ROOT}', env: { CODEX_DRAGON_CODEX_BIN: cli.binary }
+    };
+    await writeJson(join(stagedPlugin, 'mcp.json'), mcp);
+    const checked = await inspectPackage(stagedPlugin);
+    if (checked.some(item => !item.ok)) throw new Error('安装副本校验失败：' + checked.filter(x => !x.ok).map(x => x.name).join('、'));
+    const catalog = '.agents/plugins/marketplace.json';
+    await mkdir(dirname(join(stage, catalog)), { recursive: true });
+    await writeJson(join(stage, catalog), marketplaceCatalog());
+    await writeJson(join(stage, MARKER), record);
+    // Commit ready files on the same volume, with the ownership marker last.
+    for (const rel of [...files.map(f => join('plugins', OWNER, f)), join('plugins', OWNER, wrapper), catalog, MARKER]) {
+      const target = await safeChild(destination, rel, { allowMissing:true });
+      await mkdir(dirname(target), { recursive:true });
+      const present = await exists(target);
+      if (present && !managed.has(normalize(target)) && !(rel === MARKER && state)) throw new Error('保留未登记文件：' + rel);
+      const backup = join(stage, 'previous', rel);
+      if (present) {
+        if (!(await lstat(target)).isFile()) throw new Error('原安装文件类型已改变：' + rel);
+        await mkdir(dirname(backup), { recursive:true });
+        await copyFile(target, backup);
+      }
+      await rename(join(stage, rel), target);
+      replaced.push({ target, backup:present ? backup : null });
+    }
+  } catch (error) {
+    preserveBackups = true;
+    for (const { target, backup } of replaced.reverse()) {
+      if (backup) await rename(backup, target); else await unlink(target);
+    }
+    preserveBackups = false;
+    throw error;
+  } finally {
+    if (!preserveBackups) await rm(stage, { recursive:true, force:true });
   }
-  const wrapperPath = await safeChild(destination, join('plugins', OWNER, wrapper), { allowMissing: true });
-  await writeFile(wrapperPath, launcherText(), { encoding: 'utf8', mode: 0o700 });
-  const mcp = await readJson(join(pluginDir, 'mcp.json'));
-  mcp.mcpServers['gpt-dragon'] = {
-    type: 'stdio', command: `./${wrapper.replaceAll('\\', '/')}`,
-    args: ['--stdio'], cwd: '${PLUGIN_ROOT}',
-    env: { CODEX_DRAGON_CODEX_BIN: cli.binary },
-  };
-  await writeJson(join(pluginDir, 'mcp.json'), mcp);
-  await safeChild(destination, '.agents/plugins/marketplace.json', { allowMissing: true });
-  await mkdir(dirname(catalogPath), { recursive: true });
-  await writeJson(catalogPath, marketplaceCatalog());
-
   if (options.prepareOnly) {
     console.log('\n插件文件和 marketplace 已准备；没有注册到 Codex。再次运行安装器即可完成注册。');
     return;
@@ -291,6 +333,15 @@ async function uninstall(options) {
       directories.add(parent); parent = dirname(parent);
     }
   }
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
+    const profiles = join(process.env.LOCALAPPDATA, 'GPTDragonCompanion');
+    for (const root of [join(destination, 'plugins', OWNER), state.installedPath].filter(Boolean)) {
+      const key = createHash('sha256').update(normalize(root)).digest('hex').slice(0, 24);
+      const file = join(profiles, 'pet-' + key + '.json');
+      if (await exists(file) && !(await lstat(profiles)).isSymbolicLink()) await unlink(file);
+    }
+    try { await rmdir(profiles); } catch (error) { if (!['ENOTEMPTY','ENOENT','EEXIST'].includes(error.code)) throw error; }
+  }
   await unlink(join(destination, MARKER));
   for (const path of [...directories].sort((a, b) => b.length - a.length)) {
     try { await rmdir(path); } catch (error) { if (!['ENOTEMPTY', 'ENOENT', 'EEXIST'].includes(error.code)) throw error; }
@@ -320,6 +371,14 @@ async function main() {
       console.log('node scripts/install.mjs [--dest ABSOLUTE_DIRECTORY] [--codex ABSOLUTE_PATH] [--dry-run] [--prepare-only]\nnode scripts/install.mjs --uninstall [--dest ABSOLUTE_DIRECTORY] [--dry-run]\n使用官方 Codex plugin CLI 管理独立 marketplace，不直接编辑 config.toml。');
       return;
     } else throw new Error(`不支持的参数：${args[i]}`);
+  }
+  if (!args.includes('--dest') && !await exists(join(options.destination, MARKER))) {
+    const cli = await resolveCodex(options.binary);
+    const prior = listMarketplaces(cli).find(item => item.name === MARKETPLACE);
+    if (prior?.root && await exists(join(prior.root, MARKER))) {
+      const owned = await getState(prior.root);
+      if (owned?.ownsMarketplace) options.destination = prior.root;
+    }
   }
   if (options.uninstall && options.prepareOnly) throw new Error('--uninstall 不能与 --prepare-only 合用。');
   if (options.uninstall) await uninstall(options); else await install(options);

@@ -32,9 +32,17 @@
               <div class="dragon-rig" id="dragon-rig">
                 <img class="dragon-image dragon-idle" src="../assets/dragon-idle.png" alt="白紫色 Q 版龙娘，呆呆地等待唤醒" draggable="false">
                 <img class="dragon-image dragon-awake" src="../assets/dragon-awake.png" alt="白紫色 Q 版龙娘，睁着紫色眼睛" draggable="false">
+                <img class="expression face-blink" src="../assets/face-blink.png" alt="" draggable="false">
+                <img class="expression face-pat" src="../assets/face-pat.png" alt="" draggable="false">
+                <img class="expression face-running" src="../assets/face-running.png" alt="" draggable="false">
+                <img class="expression face-completed" src="../assets/face-completed.png" alt="" draggable="false">
+                <img class="expression face-failed" src="../assets/face-failed.png" alt="" draggable="false">
+                <img class="expression face-needs_input" src="../assets/face-needs_input.png" alt="" draggable="false">
+                <div class="orbit-dust" aria-hidden="true"></div>
                 <div class="dragon-blush" aria-hidden="true"></div>
                 <div class="dragon-eyes" aria-hidden="true">
-                  <i class="eye eye-left"><b class="eye-star"></b></i>
+                  <img class="iris iris-max" src="../assets/iris-max.png" alt=""><img class="iris iris-ultra" src="../assets/iris-ultra.png" alt="">
+                      <i class="eye eye-left"><b class="eye-star"></b></i>
                   <i class="eye eye-right"><b class="eye-star"></b></i>
                 </div>
                 <div class="dragon-status-fx" aria-hidden="true">
@@ -79,10 +87,12 @@
         <span class="demo-label">动作</span>
         <div class="demo-chips" id="pet-activity-chips" role="group" aria-label="陪伴小窗动作"></div>
       </div>
+      <button type="button" id="capture-toggle" class="chip-action">切换录屏视图</button>
       <p class="pet-popover-note" id="pet-popover-note">外观演示独立保存，不会改动真实 Codex 任务设置。</p>
     </section>
 
     <nav class="pet-dock" aria-label="陪伴小窗快捷操作">
+      <button type="button" class="pet-dock-btn" id="play-show" aria-pressed="false">自动演示连播</button>
       <button type="button" class="pet-dock-btn" id="pet-pat-btn" title="摸摸头">摸头</button>
       <button type="button" class="pet-dock-btn" id="pet-drawer-btn" aria-expanded="false" aria-controls="pet-popover">演示</button>
       <button type="button" class="pet-dock-btn" id="pet-size-btn" title="切换龙娘显示尺寸">中号</button>

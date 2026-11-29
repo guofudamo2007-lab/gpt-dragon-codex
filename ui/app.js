@@ -125,8 +125,11 @@
     }
   }
 
+  const indicateShot = DragonState.mountPerformance(elements.stage, $("play-show"), bridge, currentDemoPayload, applyIncomingDemo);
+
   function applyIncomingDemo(raw) {
     if (!raw || typeof raw !== "object") return;
+    if (bridge.mode === "http") indicateShot(raw.showStep);
     const normalized = DragonState.normalizeDemoState(raw, currentDemoPayload());
     const patIncreased = normalized.patCount > state.patCount;
     state.preview = (bridge.mode === "preview" || state.demoOnly) ? true : normalized.active;
@@ -585,7 +588,7 @@
   function schedulePoll() {
     clearTimeout(state.pollTimer);
     if (bridge.mode === "preview" || bridge.closed || document.hidden || !state.panelVisible) return;
-    state.pollTimer = setTimeout(async () => { await refresh(); schedulePoll(); }, state.transportError ? 3500 : 1200);
+    state.pollTimer = setTimeout(async () => { await refresh(); schedulePoll(); }, state.transportError ? 1500 : 750);
   }
 
   async function connect() {
@@ -694,7 +697,7 @@
       await bridge.initialize(); state.ready = true;
       await refresh({ showError: true });
       if (isConnected() && !state.models.length) setModels(await bridge.call("models", {}, { timeout: 15000 }));
-      if (forceDemoFromQuery) {
+      if (forceDemoFromQuery && state.lastSyncedRevision < 1) {
         persistAndBroadcastDemo();
       }
     } catch (error) {

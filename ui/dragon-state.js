@@ -192,8 +192,71 @@ export function nextPatMessage(form, count) {
   return list[index];
 }
 
+// Each shot holds long enough for an independently polling desktop client.
+export const SHOW = Object.freeze([
+  { effortIndex: 0, activity: "idle" },
+  { effortIndex: 2, activity: "idle" },
+  { effortIndex: 3, activity: "running" },
+  { effortIndex: 4, activity: "needs_input" },
+  { effortIndex: 4, activity: "needs_input", pat: true },
+  { effortIndex: 2, activity: "completed" },
+  { effortIndex: 2, activity: "failed" }
+]);
+export const SHOT_MS = 2750;
+
+export function showFrame(index, previous) {
+  const shot = SHOW[index];
+  return normalizeDemoState({ ...shot, form: "auto", active: true,
+    patCount: previous.patCount + (shot.pat ? 1 : 0) }, previous);
+}
+
+export function mountPerformance(stage, button, bridge, current, apply) {
+  let timer, blinkTimer, blinking = false, localStep = -1;
+  function indicate(step) {
+    const playing = Number.isInteger(step) && step >= 0;
+    button.setAttribute("aria-pressed", String(playing));
+    button.textContent = playing ? "停止连播 · " + (step + 1) + "/7" : "自动演示连播";
+  }
+  function advance() {
+    if (++localStep >= SHOW.length) { localStep = -1; indicate(-1); return; }
+    apply(showFrame(localStep, current()));
+    indicate(localStep);
+    timer = setTimeout(advance, SHOT_MS);
+  }
+  button.addEventListener("click", async () => {
+    const playing = button.getAttribute("aria-pressed") === "true";
+    if (bridge.mode === "http") {
+      button.disabled = true;
+      try {
+        const result = await bridge.setDemo({ playback: playing ? "stop" : "start" });
+        if (result) { apply(result); indicate(result.showStep); }
+      } finally { button.disabled = false; }
+    } else {
+      clearTimeout(timer);
+      localStep = -1;
+      if (playing) indicate(-1); else advance();
+    }
+  });
+  function blink(second = false) {
+    if (!document.hidden && stage.dataset.form !== "sleepy") {
+      blinking = true;
+      stage.classList.add("blinking");
+    }
+    blinkTimer = setTimeout(() => {
+      if (blinking) stage.classList.remove("blinking");
+      blinking = false;
+      const doubleBlink = !second && Math.random() < 0.17;
+      blinkTimer = setTimeout(() => blink(doubleBlink), doubleBlink ? 155 : 2300 + Math.random() * 4700);
+    }, 125);
+  }
+  blinkTimer = setTimeout(blink, 2000 + Math.random() * 2500);
+  window.addEventListener("pagehide", () => { clearTimeout(timer); clearTimeout(blinkTimer); });
+  return indicate;
+}
+
 if (typeof globalThis !== "undefined") {
   globalThis.DragonState = Object.freeze({
+    mountPerformance,
     FORMS,
     DEMO_ACTIVITIES,
     PREVIEW_LEVELS,

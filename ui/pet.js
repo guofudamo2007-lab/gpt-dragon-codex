@@ -52,6 +52,7 @@
   }
 
   const query = new URLSearchParams(location.search);
+  document.body.classList.toggle("capture-view", query.get("capture") === "1");
   const bridge = new window.DragonBridge({});
   const stored = loadStoredDemo();
   const senderId = "pet-" + Math.random().toString(36).slice(2, 10);
@@ -107,8 +108,11 @@
     }
   }
 
+  const indicateShot = DragonState.mountPerformance(elements.stage, $("play-show"), bridge, () => state.demo, applyIncomingDemo);
+
   function applyIncomingDemo(raw) {
     if (!raw || typeof raw !== "object") return;
+    if (bridge.mode === "http") indicateShot(raw.showStep);
     const next = DragonState.normalizeDemoState(raw, state.demo);
     const patIncreased = next.patCount > state.demo.patCount;
     state.demo = {
@@ -363,9 +367,10 @@
       }
       render();
     }
-    state.pollTimer = setTimeout(poll, state.stale ? 2200 : 1200);
+    state.pollTimer = setTimeout(poll, state.stale ? 950 : 650);
   }
 
+  $("capture-toggle").addEventListener("click", () => { document.body.classList.toggle("capture-view"); state.drawerOpen = false; render(); });
   buildControls();
   initPointerFollow();
   elements.patZone.addEventListener("click", () => playPat(true));

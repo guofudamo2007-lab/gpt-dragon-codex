@@ -75,8 +75,16 @@ npm run demo</pre>
                   <div class="dragon-rig" id="dragon-rig">
                     <img class="dragon-image dragon-idle" src="../assets/dragon-idle.png" alt="白紫色 Q 版龙娘，呆呆地等待唤醒" draggable="false">
                     <img class="dragon-image dragon-awake" src="../assets/dragon-awake.png" alt="白紫色 Q 版龙娘，睁着紫色眼睛" draggable="false">
+                    <img class="expression face-blink" src="../assets/face-blink.png" alt="" draggable="false">
+                    <img class="expression face-pat" src="../assets/face-pat.png" alt="" draggable="false">
+                    <img class="expression face-running" src="../assets/face-running.png" alt="" draggable="false">
+                    <img class="expression face-completed" src="../assets/face-completed.png" alt="" draggable="false">
+                    <img class="expression face-failed" src="../assets/face-failed.png" alt="" draggable="false">
+                    <img class="expression face-needs_input" src="../assets/face-needs_input.png" alt="" draggable="false">
+                    <div class="orbit-dust" aria-hidden="true"></div>
                     <div class="dragon-blush" aria-hidden="true"></div>
                     <div class="dragon-eyes" aria-hidden="true">
+                      <img class="iris iris-max" src="../assets/iris-max.png" alt=""><img class="iris iris-ultra" src="../assets/iris-ultra.png" alt="">
                       <i class="eye eye-left"><b class="eye-star"></b></i>
                       <i class="eye eye-right"><b class="eye-star"></b></i>
                     </div>
@@ -132,6 +140,7 @@ npm run demo</pre>
               <div class="demo-chips" id="demo-activity-chips" role="group" aria-label="演示动作状态"></div>
             </div>
             <div class="demo-actions-row">
+              <button type="button" class="chip-action" id="play-show" aria-pressed="false">自动演示连播</button>
               <button type="button" class="chip-action" id="demo-pat-button">摸摸头</button>
               <button type="button" class="chip-action" id="demo-reset-button">恢复默认</button>
             </div>
@@ -198,7 +207,7 @@ npm run demo</pre>
       </details>
     </main>
 
-    <footer class="app-footer"><span>GPT 龙娘 · 独立创作 · v0.2.0-preview.2</span><span id="transport-label">正在检查运行环境</span></footer>
+    <footer class="app-footer"><span>GPT 龙娘 · 独立创作 · v0.3.0</span><span id="transport-label">正在检查运行环境</span></footer>
   </div>
   <script src="./dragon-state.js"></script>
   <script src="./bridge.js"></script>

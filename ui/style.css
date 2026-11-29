@@ -932,3 +932,45 @@ body.pet-body[data-bg="chroma"] .ground-shadow { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The transparent plates use the exact same 1254-unit registration as the base. */
+.expression { position:absolute; inset:0; width:100%; height:100%; display:none; pointer-events:none }
+.character-stage[data-face="awake"][data-activity="running"] .face-running { display:block }
+.character-stage[data-face="awake"][data-activity="completed"] .face-completed { display:block }
+.character-stage[data-face="awake"][data-activity="failed"] .face-failed { display:block }
+.character-stage[data-face="awake"][data-activity="needs_input"] .face-needs_input { display:block }
+
+.character-stage.blinking .face-blink, .character-stage .is-patted .face-pat { display:block; z-index:2 }
+.character-stage.blinking .dragon-eyes, .character-stage .is-patted .dragon-eyes { visibility:hidden }
+.character-stage .is-patted .face-blink { display:none }
+.character-stage .is-patted .dragon-blush { z-index:3 }
+.orbit-dust { position:absolute; inset:0; pointer-events:none; opacity:0 }
+[data-eye-level="ultra"] .orbit-dust { opacity:.8; background:
+  radial-gradient(circle at 25% 48%,#fff 0 .25%,#b594ec .5%,transparent .8%),
+  radial-gradient(circle at 79% 57%,#fff 0 .3%,#916fe6 .55%,transparent .8%),
+  radial-gradient(circle at 31% 72%,#d2b2ff 0 .35%,transparent .7%),
+  radial-gradient(circle at 70% 20%,#ba9afb 0 .32%,transparent .7%);
+  animation: drift-motes 2.6s ease-in-out infinite alternate }
+@keyframes drift-motes { to { transform:translateY(-2.5%); opacity:.3 } }
+.eye { width:4.1%; height:3.3%; box-shadow:0 0 .7cqw .15cqw #fff,0 0 1.6cqw .5cqw #d2acff,0 0 2.8cqw .55cqw #b58cea }
+.character-stage[data-eye-level="ultra"] .eye { box-shadow:0 0 .8cqw .28cqw #fff,0 0 2.3cqw .65cqw #d6aaff }
+.eye-star { width:240%; height:240%; border-radius:0; background:#fff; clip-path:polygon(50% 0,54% 43%,100% 50%,54% 55%,50% 100%,46% 56%,0 50%,46% 44%) }
+@media (prefers-reduced-motion:reduce) { [data-eye-level="ultra"] .orbit-dust { animation:none } }
+
+.pet-dock { max-width:100%; flex-wrap:wrap; justify-content:center }
+.pet-dock-btn { white-space:nowrap }
+.pet-body.capture-view { padding:0; overflow:hidden }
+.capture-view .pet-shell { max-width:none; height:100dvh; justify-content:center; gap:0 }
+.capture-view .pet-status-bar { position:absolute; top:5.5vh }
+.capture-view .pet-mode-pill,.capture-view .pet-form-pill { font-size:clamp(12px,1.6vh,21px); padding:.4em 1em }
+body.pet-body.capture-view .pet-stage { width:min(96vw,115vh); height:79vh }
+body.pet-body.capture-view .pet-dragon-frame { width:min(85vw,75vh) }
+body.pet-body.capture-view .stage-ring-outer { max-width:65vh; max-height:65vh }
+body.pet-body.capture-view .stage-ring-inner { max-width:55vh; max-height:55vh }
+.capture-view .stage-caption,.capture-view .pat-bubble { font-size:clamp(12px,1.9vh,22px) }
+.capture-view .pet-dock { position:absolute; bottom:1vh; opacity:0; transition:opacity .2s }
+.capture-view .pet-dock:hover,.capture-view .pet-dock:focus-within { opacity:1 }
+.capture-view .pet-popover { position:absolute; bottom:6vh }
+
+.iris { position:absolute; inset:0; width:100%; height:100%; display:none; z-index:1; pointer-events:none; transform:translate(var(--eye-shift-x),var(--eye-shift-y)) }
+[data-eye-level="max"] .iris-max,[data-eye-level="ultra"] .iris-ultra { display:block }

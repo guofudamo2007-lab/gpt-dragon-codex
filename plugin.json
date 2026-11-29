@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gpt-dragon-codex",
-  "version": "0.2.0-preview.2",
+  "version": "0.3.0",
   "description": "用白紫龙娘面板与陪伴小窗选择推理强度，并运行由插件创建的本地 Codex 会话。",
   "keywords": ["codex", "mcp", "reasoning", "dragon", "companion"],
   "extensions": {
