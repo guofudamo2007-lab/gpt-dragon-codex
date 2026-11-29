@@ -9,6 +9,7 @@ const { chromium } = require(process.env.DRAGON_PLAYWRIGHT_MODULE || 'playwright
   try {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(path.resolve('dist/pet.html')).href);
+    await page.waitForSelector('.articulated .body-skin');
     await page.locator('#pet-drawer-btn').click();
     const motions = new Set();
     for (const form of ['sleepy','awake','awakened']) {
@@ -50,6 +51,7 @@ const { chromium } = require(process.env.DRAGON_PLAYWRIGHT_MODULE || 'playwright
     }));
     assert.equal(blink,'block');
     await page.goto(pathToFileURL(path.resolve('dist/panel.html')).href);
+    await page.waitForSelector('.articulated .body-skin');
     await page.locator('#play-show').click();
     await page.waitForFunction(()=>document.querySelector('#character-stage').dataset.form==='sleepy');
     await page.locator('#play-show').click();

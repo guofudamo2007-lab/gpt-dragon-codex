@@ -15,11 +15,14 @@ const TEXT_INPUTS = [
   'ui/pet.js',
   'ui/bridge.js',
   'ui/dragon-state.js',
+  'ui/body-rig.js',
+  'assets/body-rig.json',
   'ui/style.css',
 ];
 
 const BINARY_INPUTS = [
   'assets/dragon-awake.png',
+  'assets/body-atlas.png',
   'assets/dragon-idle.png',
   'assets/face-blink.png',
   'assets/face-pat.png',
@@ -105,7 +108,10 @@ async function bundleHtml({ templateFile, entryScript, outputFile, css, dragonSt
   let html = await readFile(path.join(targetRoot, templateFile), 'utf8');
   const entry = await readFile(path.join(targetRoot, entryScript), 'utf8');
   html = html.replace(/<link\b[^>]*href=["']\.\/style\.css["'][^>]*>/i, () => `<style>${css}</style>`);
-  const stateLocal = stripModuleBoilerplate(dragonState);
+  const rigData = await readFile(path.join(targetRoot, 'assets/body-rig.json'), 'utf8');
+  html = html.replace('id="body-rig-data"></script>', () => 'id="body-rig-data">' + rigData.trim() + '</script>');
+  const skin = await readFile(path.join(targetRoot, 'ui/body-rig.js'), 'utf8');
+  const stateLocal = stripModuleBoilerplate(skin) + '\n' + stripModuleBoilerplate(dragonState.replace("import { mountBodyRig } from './body-rig.js';", ''));
   const bridgeLocal = stripModuleBoilerplate(bridge);
   const entryLocal = entry.replace(/^import\s+[\s\S]*?from\s*["']\.\/(?:bridge|dragon-state)\.js["'];?\s*$/gm, '');
   html = html.replace(/<script\b[^>]*src=["']\.\/dragon-state\.js["'][^>]*><\/script>/gi, '');

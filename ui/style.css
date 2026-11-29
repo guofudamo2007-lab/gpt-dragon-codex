@@ -974,3 +974,8 @@ body.pet-body.capture-view .stage-ring-inner { max-width:55vh; max-height:55vh }
 
 .iris { position:absolute; inset:0; width:100%; height:100%; display:none; z-index:1; pointer-events:none; transform:translate(var(--eye-shift-x),var(--eye-shift-y)) }
 [data-eye-level="max"] .iris-max,[data-eye-level="ultra"] .iris-ultra { display:block }
+
+.body-skin,.head-attachments { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.head-attachments { transform-origin:0 0 }
+.dragon-rig.articulated > .dragon-image { visibility:hidden }
+.dragon-rig:not(.articulated) > .body-skin { visibility:hidden }

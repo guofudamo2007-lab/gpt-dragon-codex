@@ -61,7 +61,7 @@
       this.initPromise = (async () => {
         const response = await this.request("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "gpt-dragon-codex", version: "0.3.0" },
+          appInfo: { name: "gpt-dragon-codex", version: "0.4.0" },
           appCapabilities: {}
         }, 15000);
         if (!response || !response.protocolVersion) throw new Error("宿主没有完成应用握手，当前仅能预览外观。");

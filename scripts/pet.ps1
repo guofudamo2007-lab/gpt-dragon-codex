@@ -41,6 +41,10 @@ Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 Add-Type -AssemblyName System.Net.Http
+Add-Type -AssemblyName System.Web.Extensions
+$bodyRefs = @([Windows.Controls.Viewport3D].Assembly.Location, [Windows.Media.Media3D.MeshGeometry3D].Assembly.Location,
+    [Windows.Point].Assembly.Location, [System.Web.Script.Serialization.JavaScriptSerializer].Assembly.Location, 'System.dll', 'System.Xaml.dll')
+Add-Type -Path (Join-Path $PSScriptRoot 'BodySkin.cs') -ReferencedAssemblies $bodyRefs
 
 if (-not ([System.Management.Automation.PSTypeName]'DragonNativeMouse').Type) {
     Add-Type -TypeDefinition @"
@@ -56,12 +60,6 @@ public static class DragonNativeMouse {
 }
 
 $packageRoot = Split-Path -Parent $PSScriptRoot
-$awakePath = Join-Path $packageRoot 'assets\dragon-awake.png'
-$idlePath  = Join-Path $packageRoot 'assets\dragon-idle.png'
-if (-not (Test-Path -LiteralPath $awakePath) -or -not (Test-Path -LiteralPath $idlePath)) {
-    throw 'Missing dragon sprite assets under assets\dragon-awake.png / assets\dragon-idle.png.'
-}
-
 function New-BitmapSource([string]$path) {
     $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
     $bmp.BeginInit()
@@ -84,8 +82,6 @@ function Clamp-Double([double]$val, [double]$min, [double]$max) {
     return [Math]::Min($max, [Math]::Max($min, $val))
 }
 
-$awakeBitmap = New-BitmapSource $awakePath
-$idleBitmap  = New-BitmapSource $idlePath
 
 $sizeMap = @{ sm = 200; md = 260; lg = 320 }
 $currentSizeKey = $Size
@@ -120,8 +116,7 @@ $xaml = @"
         </TransformGroup>
       </Grid.RenderTransform>
 
-      <Image x:Name="IdleImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Opacity="1"/>
-      <Image x:Name="AwakeImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Opacity="0"/>
+      <Viewport3D x:Name="BodyViewport" ClipToBounds="False"/>
 
       <Image x:Name="FaceImage" Stretch="Uniform" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
       <Viewbox IsHitTestVisible="False">
@@ -198,8 +193,6 @@ $stageGrid      = $window.FindName('StageGrid')
 $overlayCanvas  = $window.FindName('OverlayCanvas')
 $eyeLayerCanvas = $window.FindName('EyeLayerCanvas')
 $eyeParallax    = $window.FindName('EyeParallax')
-$idleImage      = $window.FindName('IdleImage')
-$awakeImage     = $window.FindName('AwakeImage')
 $rigScale       = $window.FindName('RigScale')
 $rigRotate      = $window.FindName('RigRotate')
 $rigTranslate   = $window.FindName('RigTranslate')
@@ -226,8 +219,13 @@ $faces = @{}
 foreach ($face in @('pat','blink','running','failed','needs_input','completed')) {
     $faces[$face] = New-BitmapSource (Join-Path $packageRoot "assets\face-$face.png")
 }
-$idleImage.Source = $idleBitmap
-$awakeImage.Source = $awakeBitmap
+$skin = New-Object DragonBodySkin($window.FindName('BodyViewport'), (Join-Path $packageRoot 'assets\body-rig.json'), (New-BitmapSource (Join-Path $packageRoot 'assets\body-atlas.png')))
+$faceImage.RenderTransform = $skin.Head
+$eyeTransforms = New-Object Windows.Media.TransformGroup
+$eyeTransforms.Children.Add($eyeParallax)
+$eyeTransforms.Children.Add($skin.Head)
+$eyeLayerCanvas.RenderTransform = $eyeTransforms
+
 
 # Brushes for calibrated white-lavender eye glow
 $coreBrush = New-Object System.Windows.Media.RadialGradientBrush
@@ -423,9 +421,6 @@ function Set-DemoSelection([string]$demoForm, [int]$effortIdx, [string]$activity
 }
 
 function Apply-VisualAppearance {
-    $useIdle = ($state.Form -eq 'sleepy' -and $state.EyeIntensity -eq 0.0)
-    $idleImage.Opacity  = if ($useIdle) { 1.0 } else { 0.0 }
-    $awakeImage.Opacity = if ($useIdle) { 0.0 } else { 1.0 }
 
     $irisPlate.Source = $irises[$state.EyeLevel]
     $intensity = Clamp-Double ([double]$state.EyeIntensity) 0.0 1.0
@@ -838,6 +833,8 @@ $timer.Add_Tick({
         $rightEyeHalo.Opacity = $pulse
     }
 
+    $poseActivity = if ($facial -eq 'pat') { 'pat' } else { $state.Activity }
+    $skin.Pose($state.Form, $poseActivity, ($state.Form -eq 'sleepy' -and $state.EyeIntensity -eq 0.0), $stageGrid.Width)
     $rigTranslate.X = $tx + $state.FollowShiftX
     $rigTranslate.Y = $ty + $state.FollowShiftY
     $rigRotate.Angle = $rot + $state.FollowTilt

@@ -198,7 +198,7 @@ export class AppServerClient extends EventEmitter {
         }
       });
       const initialized = await this.request('initialize', {
-        clientInfo: { name: 'gpt_dragon_codex', title: 'GPT Dragon Codex', version: '0.3.0' },
+        clientInfo: { name: 'gpt_dragon_codex', title: 'GPT Dragon Codex', version: '0.4.0' },
         capabilities: { experimentalApi: false },
       }, { timeoutMs: this.options.initializeTimeoutMs });
       await this.notify('initialized', {});

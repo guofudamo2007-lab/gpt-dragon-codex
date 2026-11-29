@@ -74,7 +74,7 @@ test('owned legacy layout upgrades through dry-run, preserves foreign files, the
   await writeFile(extra,'keep me');
   result=invoke('--dry-run');
   assert.equal(result.status,0,result.stderr);
-  assert.match(result.stdout,/0\.1\.0-preview\.1 → 0\.3\.0/);
+  assert.match(result.stdout,/0\.1\.0-preview\.1 → 0\.4\.0/);
   await assert.rejects(access(pet));
   result=invoke('--prepare-only');
   assert.equal(result.status,0,result.stderr);

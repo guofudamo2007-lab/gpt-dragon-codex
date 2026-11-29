@@ -1,6 +1,6 @@
 {
   "name": "gpt-dragon-codex",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Local Codex MCP app with a white-and-lavender dragon character panel and desktop companion pet",
   "type": "module",
@@ -13,8 +13,8 @@
     "verify:dist": "node scripts/build-ui.mjs --check",
     "pack:release": "node scripts/pack-release.mjs",
     "start": "node scripts/build-ui.mjs && node server.mjs --http --port 0",
-    "lint": "node --check server.mjs && node --check src/service.mjs && node --check src/app-server.mjs && node --check scripts/build-ui.mjs && node --check scripts/doctor.mjs && node --check scripts/install.mjs && node --check scripts/pack-release.mjs && node --check ui/dragon-state.js && node --check ui/bridge.js && node --check ui/app.js && node --check ui/pet.js",
+    "lint": "node --check server.mjs && node --check src/service.mjs && node --check src/app-server.mjs && node --check scripts/build-ui.mjs && node --check scripts/doctor.mjs && node --check scripts/install.mjs && node --check scripts/pack-release.mjs && node --check ui/dragon-state.js && node --check ui/body-rig.js && node --check ui/bridge.js && node --check ui/app.js && node --check ui/pet.js",
     "doctor": "node scripts/doctor.mjs",
-    "test": "node --test tests/dragon-state.test.mjs tests/app-server.test.mjs tests/service.test.mjs tests/transports.test.mjs tests/delivery.test.mjs tests/companion.test.mjs"
+    "test": "node --test tests/dragon-state.test.mjs tests/app-server.test.mjs tests/service.test.mjs tests/transports.test.mjs tests/delivery.test.mjs tests/companion.test.mjs tests/body-rig.test.mjs"
   }
 }

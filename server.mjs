@@ -11,7 +11,7 @@ import { DragonService } from './src/service.mjs';
 
 export const ROOT = path.dirname(fileURLToPath(import.meta.url));
 export const PANEL_URI = 'ui://gpt-dragon-codex/panel.html';
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 const emptyInput = { type: 'object', properties: {}, additionalProperties: false };
 const appOnly = { ui: { visibility: ['app'] } };
 const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };

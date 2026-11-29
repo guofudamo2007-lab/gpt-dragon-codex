@@ -1,4 +1,4 @@
-# 架构与实现边界（v0.3.0）
+# 架构与实现边界（v0.4.0）
 
 ## 组件总览
 
@@ -40,8 +40,10 @@
 ## 动画与资源占用策略
 
 - 角色舞台使用多层嵌套变换（`.dragon-motion-layer` → `.dragon-pat-layer` → `.dragon-tilt-layer` → `.dragon-rig`），避免呼吸动画、摸头挤压和鼠标倾斜互相覆盖 `transform`。
-- 鼠标跟随使用阻尼 `requestAnimationFrame` 循环，到达目标值后自动停止调度，静止时 **0% 持续 JS 帧开销**。
+- 鼠标跟随使用阻尼 `requestAnimationFrame` 循环，到达目标值后自动停止调度，指针静止后停止跟随循环。
 - Windows 原生桌宠 `scripts/pet.ps1` 在高能态或交互时约 31fps、静止待机时约 10fps，按经过时间驱动 WPF 位移和光效。
+
+身体的 13 节点骨架由 `art/build-rig.py` 烘焙。Web 的 `ui/body-rig.js` 与 WPF 的 `scripts/BodySkin.cs` 读取同一组矩阵、纹理坐标与蒙皮权重。Web 通过 WebGL 绘制三角形，在无 WebGL 的宿主中使用 Canvas 2D。WPF 使用正交投影的 MeshGeometry3D。躯干的脚部顶点锁定在根节点；浮空与欢呼的整体位移由外层舞台承担。
 
 ## 连播、桌面与恢复
 

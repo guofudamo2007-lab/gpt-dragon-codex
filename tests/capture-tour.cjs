@@ -41,7 +41,7 @@ async function saved(name){ await until(()=>fs.access(path.join(out,name+'.png')
  await askNative('wpf-pure');await saved('wpf-pure');
  const recording=await browser.newContext({viewport:{width:1920,height:1080},recordVideo:{dir:out,size:{width:1920,height:1080}}});
  rec=await recording.newPage();await rec.goto(pair.url+'pet?demo=1&capture=1&size=lg');
- await rec.waitForSelector('.dragon-awake'); const video=rec.video();
+ await rec.waitForSelector('.dragon-rig.articulated .body-skin'); const video=rec.video();
  await panel.locator('#play-show').click();await panel.mouse.move(0,0);
  const shots=[['sleepy','sleepy','idle'],['awake','awake','idle'],['max','awakened','running'],['ultra','awakened','needs_input'],['pat','awakened','needs_input'],['completed','awake','completed'],['failed','awake','failed']];
  for(let i=0;i<shots.length;i++){

@@ -51,6 +51,13 @@ $probe.Add_Tick({
         if ($req.act -in @('completed','failed','running','needs_input') -and -not $req.pat -and $req.act -ne $state.Face) { return }
         if ($req.name -eq 'wpf-offline' -and $state.Face -ne '') { return }
         if (-not $req.pat -and $state.Face -eq 'blink') { return }
+        if ($req.act) {
+            if ($script:poseSeen -ne $req.name) {
+                $script:poseSeen=$req.name; $script:poseAt=[datetime]::UtcNow
+                return
+            }
+            if (([datetime]::UtcNow-$script:poseAt).TotalMilliseconds -lt 250) { return }
+        }
         $rootVisual=$window.Content
         $bmp=New-Object Windows.Media.Imaging.RenderTargetBitmap([int]($rootVisual.ActualWidth*3),[int]($rootVisual.ActualHeight*3),288,288,[Windows.Media.PixelFormats]::Pbgra32)
         $bmp.Render($rootVisual)
@@ -65,6 +72,8 @@ $probe.Add_Tick({
         $window.Close()
     }
 })
+$script:poseSeen=''
+$script:poseAt=[datetime]::MinValue
 $probe.Start()
 try {
  if ($Ready) {

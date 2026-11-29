@@ -1,3 +1,4 @@
+import { mountBodyRig } from './body-rig.js';
 export const FORMS = Object.freeze([
   { id: "auto", label: "自动", description: "跟随当前档位自动切换形态" },
   { id: "sleepy", label: "呆萌", description: "白眼呆萌态，缓慢呼吸与轻轻摇晃" },
@@ -211,6 +212,7 @@ export function showFrame(index, previous) {
 }
 
 export function mountPerformance(stage, button, bridge, current, apply) {
+  mountBodyRig(stage).catch(error => console.error('Body rig:', error));
   let timer, blinkTimer, blinking = false, localStep = -1;
   function indicate(step) {
     const playing = Number.isInteger(step) && step >= 0;

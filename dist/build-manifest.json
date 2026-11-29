@@ -1,28 +1,31 @@
 {
   "format": 1,
-  "version": "0.3.0",
-  "sourceHash": "6fa9ad428e376bcd5258e41dacba8bf60b6d0d0b9a35bc2166ea407bdc572795",
+  "version": "0.4.0",
+  "sourceHash": "4b068d2c22541eb24e9042c5e4cc491229db24f913c937ee70f54a8ff1970677",
   "files": {
     "dist/panel.html": {
-      "sha256": "09d5357528d4ea7698cd2a2debaeb7063363814ad181cffb2227f94b423c56c2",
-      "bytes": 4283293
+      "sha256": "485b6b232557eca4bb28332298273b7eb6fbb4f39a57e3ec9d85b3b7066b7403",
+      "bytes": 7041432
     },
     "dist/pet.html": {
-      "sha256": "f508b7702e520bbf95b5fd5953cb00c0e85307299fa4a9e43d2ea205b8e1af0a",
-      "bytes": 4253373
+      "sha256": "489d22779e325ac676ba8aedf6f760acd28da7cf6e531bf797e4ec893e97a3fb",
+      "bytes": 7011496
     }
   },
   "inputs": {
-    "package.json": "51b905988f609139649f4b4e937724798d91e3b0bc6ec022ae308f6eb7866bf0",
-    "plugin.json": "5881c00ba9640d9fda12c3c348b4a7f495e381e006069678c819630512c42213",
-    "ui/index.html": "555f02c2e35ee6dc4865af0e080e24ee572eac8389f5677beac2eb07fd5506f9",
-    "ui/pet.html": "37a98061a207e03f8979543e687bb46cc4921815bfe9143cdfd0a66934332aee",
+    "package.json": "44cabfd50a5daef096e6adeba33cfa64a141c042309c33ebc12715a904e8df07",
+    "plugin.json": "aac51c879270730f6dcf02fe618b73462d498487cd22e5dcc382ac42d4d5a95c",
+    "ui/index.html": "32c57937da22e20a91a7087bf70b8aff1fe323bdab3e6a73f1e9684b470d7e3d",
+    "ui/pet.html": "0368afd5a17a6a031c26b80939f2619000ec7743ab8ce8161fdae962cf2e5c1d",
     "ui/app.js": "aa64a51701a12fe0a5ad141714c82a9c6f78d9536899199576ee9cced6819c09",
     "ui/pet.js": "0c8f573eb75036a8a91487be5c5d1b5c7ed6b1bb8434a3b6bb109a7018b593ed",
-    "ui/bridge.js": "9d99d6677ad055c64674209c74262c6ffecb14d08b4014ea5a286ac3b4713094",
-    "ui/dragon-state.js": "27688e565df624efa5bef7fa06338cfaa58d5ba9a1a4cefb86356c3248142362",
-    "ui/style.css": "9ccabbf45438422e419819ae40af1cde4686a02a1a57f3f83b6bbdeabbc54d1c",
+    "ui/bridge.js": "678f903994684d10ffd0213c9e33e6eeb433e84ceaa0b7d3d35babc009869f57",
+    "ui/dragon-state.js": "0d38400051f109c3720b7f79d4a361f533198610d1240d2f996339fb6f179093",
+    "ui/body-rig.js": "f0d32ca4576ba72194c7d3526cd7d61f90103d901af1041dd454cfd2bbcfec90",
+    "assets/body-rig.json": "df0c3de7b06334ba253c91f62b6e2724fe000c58acc06f49aa8a68c646e2299f",
+    "ui/style.css": "6b85c5d66fb22727b398235dc849de4542f2b04b0a58171c4f5266cc82d7a9d4",
     "assets/dragon-awake.png": "b1668f25505852f33a1f19152922e3ef58b6e9183c17de9b88ccfa47abea10a4",
+    "assets/body-atlas.png": "754c7767ad922bc31091389d868c954cf9cc555772d0c34f99be9feb58588c0a",
     "assets/dragon-idle.png": "f368b1b680c447175859397dc08e716132dcfa49094d24259330e6914710aa88",
     "assets/face-blink.png": "8f945084cf91122e3287ceefcbb1ad757fd2bfbd9c504ca6ad443f81c522439b",
     "assets/face-pat.png": "dc66cea749f613c23ed4599d595a72c74834a8a3476d03511689b7600c219026",
