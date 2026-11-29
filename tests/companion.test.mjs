@@ -74,7 +74,7 @@ test('owned legacy layout upgrades through dry-run, preserves foreign files, the
   await writeFile(extra,'keep me');
   result=invoke('--dry-run');
   assert.equal(result.status,0,result.stderr);
-  assert.match(result.stdout,/0\.1\.0-preview\.1 → 0\.4\.0/);
+  assert.match(result.stdout,/0\.1\.0-preview\.1 → 0\.5\.0/);
   await assert.rejects(access(pet));
   result=invoke('--prepare-only');
   assert.equal(result.status,0,result.stderr);
@@ -93,5 +93,10 @@ test('DPI placement clamps negative monitors and snaps only inside the threshold
     if ([DragonDesktop]::Snap(-850,300,-1920,0,12) -ne -850) { exit 3 }
     if ([DragonDesktop]::Snap(2999,600,0,1920,0) -ne 1320) { exit 4 }`;
   const result=spawnSync('powershell.exe',['-NoProfile','-Command',code],{cwd:root,encoding:'utf8',windowsHide:true});
+  assert.equal(result.status,0,result.stderr);
+});
+
+test('current-chat follower handles native events without starting a model task', {skip:process.platform!=='win32'}, () => {
+  const result=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(root,'tests/chat-follow.ps1')],{encoding:'utf8',windowsHide:true});
   assert.equal(result.status,0,result.stderr);
 });

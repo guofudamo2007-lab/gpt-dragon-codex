@@ -1,4 +1,4 @@
-# Windows 安装与桌宠 · 0.4.0
+# Windows 安装与桌宠 · 0.5.0
 
 解压 ZIP，在含有 `server.mjs` 的目录打开 PowerShell。需要 Node.js 20 或更新版本。只有连接账号或注册插件时需要 Codex CLI。
 

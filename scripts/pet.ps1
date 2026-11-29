@@ -10,6 +10,7 @@
 [CmdletBinding()]
 param(
     [string]$ServerUrl = '',
+    [string]$FollowThreadId = '',
     [ValidateSet('sm', 'md', 'lg')]
     [string]$Size = 'md',
     [switch]$Demo,
@@ -20,12 +21,14 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+if ($FollowThreadId -and ($ServerUrl -or $Demo)) { throw '聊天跟随模式须独立启动。' }
 # Ensure STA apartment state for WPF
 if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne [System.Threading.ApartmentState]::STA) {
     $psExe = Join-Path $PSHOME 'powershell.exe'
     if (-not (Test-Path -LiteralPath $psExe -PathType Leaf)) { $psExe = 'powershell.exe' }
     $argsList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', $PSCommandPath, '-Size', $Size)
     if (-not [string]::IsNullOrWhiteSpace($ServerUrl)) { $argsList += @('-ServerUrl', $ServerUrl) }
+    if ($FollowThreadId) { $argsList += @('-FollowThreadId', $FollowThreadId) }
     if ($Demo) { $argsList += '-Demo' }
     if ($NoTopmost) { $argsList += '-NoTopmost' }
     if ($NoMouseFollow) { $argsList += '-NoMouseFollow' }
@@ -268,7 +271,7 @@ $previewLevels = @(
 $hasServer = -not [string]::IsNullOrWhiteSpace($ServerUrl) -and -not [string]::IsNullOrWhiteSpace($env:DRAGON_HTTP_TOKEN)
 $state = @{
     HasServer           = $hasServer
-    DemoMode            = ($Demo.IsPresent -or -not $hasServer)
+    DemoMode            = (-not $FollowThreadId -and ($Demo.IsPresent -or -not $hasServer))
     DemoForm            = 'auto'    # auto | sleepy | awake | awakened
     EffortIndex         = 2         # 0..4
     Form                = 'awake'   # sleepy | awake | awakened
@@ -452,7 +455,10 @@ function Apply-VisualAppearance {
     $actCn  = switch ($state.Activity) { 'running' { '工作中' } 'needs_input' { '等确认' } 'completed' { '已完成' } 'failed' { '出错' } 'interrupted' { '已停止' } 'unknown' { '待确认' } default { '待机' } }
     $glowCn = switch ($state.EyeLevel) { 'ultra' { ' · Ultra' } 'max' { ' · Max' } default { '' } }
 
-    if ($state.HasServer -and $state.ServerConn -eq 'disconnected') {
+    if ($FollowThreadId) {
+        $footerText.Text = "当前聊天 · $($state.ChatLabel) · $formCn · $actCn"
+        $irisPlate.Opacity = $intensity
+    } elseif ($state.HasServer -and $state.ServerConn -eq 'disconnected') {
         $footerPill.BorderBrush = '#D0B66774'
         $footerText.Foreground = '#9B4857'
         $timeHint = if ($null -ne $state.LastSuccessTime) { " · 上次 $($state.LastSuccessTime.ToString('HH:mm:ss'))" } else { '' }
@@ -624,6 +630,7 @@ if ($state.HasServer) {
     } | Out-Null
 }
 
+if (-not $FollowThreadId) {
 Add-MenuAction $menu '打开控制台面板' {
     $target = if ($state.HasServer) {
         $base = $ServerUrl.TrimEnd('/')
@@ -633,6 +640,9 @@ Add-MenuAction $menu '打开控制台面板' {
     }
     Start-Process $target
 } | Out-Null
+} else {
+    foreach ($demoMenu in @($effortMenu,$formMenu,$glowMenu,$actMenu)) { $menu.Items.Remove($demoMenu) }
+}
 [void]$menu.Items.Add((New-Object System.Windows.Controls.Separator))
 Add-MenuAction $menu '退出陪伴小窗' { $window.Close() } | Out-Null
 $window.ContextMenu = $menu
@@ -980,7 +990,12 @@ if ($state.HasServer) {
     & $startPollCycle
 }
 
+$chatTimer = $null
+$chatReader = $null
+if ($FollowThreadId) { . (Join-Path $PSScriptRoot 'follow-chat.ps1') }
 $window.Add_Closed({
+    if ($chatTimer) { $chatTimer.Stop() }
+    if ($chatReader) { $chatReader.Dispose() }
     $timer.Stop()
     if ($pollStartTimer) { $pollStartTimer.Stop() }
     if ($pollCheckTimer) { $pollCheckTimer.Stop() }

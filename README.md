@@ -2,13 +2,19 @@
 
 带白紫龙娘形象的本地 Codex 插件、浏览器控制台与陪伴小窗。面板可以读取当前账号实际可用的模型与推理档位，把选择用于插件自己创建的 Codex 会话，并让龙娘随着任务状态做出动作反馈；无 Codex 额度时也可以直接打开本地演示与陪伴小窗录制展示视频。
 
-**版本 0.4.0。** 解压后双击 `dist/panel.html` 就能看角色演示。日常陪伴与三端联动可直接运行下面的命令，然后打开终端打印的控制台地址。
+**版本 0.5.0。** 解压后双击 `dist/panel.html` 就能看角色演示。日常陪伴与三端联动可直接运行下面的命令，然后打开终端打印的控制台地址。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Demo -Pet
 ```
 
 点击「自动演示连播」后，服务按七个镜头驱动控制台、Web 小窗和原生桌宠。顺序为呆萌待机、清醒待机、Max 工作、Ultra 待确认、Ultra 摸头、完成、出错。录屏可打开 `/pet?capture=1&size=lg`。
+
+## 跟随当前 Codex 聊天（Windows）
+
+在当前 Codex 聊天里启动 `scripts/start.ps1 -Pet` 会使用该聊天的 `CODEX_THREAD_ID`，直接打开原生桌宠。也可以显式运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 -FollowThreadId <聊天 UUID>`。鼠标移上角色即可看到当前档位与状态。这只桌宠固定跟随启动时指定的聊天，切换到其他聊天不会串台。
+
+该模式只读本机这条聊天的事件文件。桌面应用提交档位选择就切换外观；任务开始后进入工作动作，正常完成后欢呼五秒再回到待机。取消任务会显示已停止。该入口不启动 HTTP 服务、不创建模型会话、不读取其他聊天的消息，也不发送任务或审批。使用旧控制台联动可以显式运行 `scripts/start.ps1 -Pet -Port 0`，隔离演示仍用 `-Pet -Demo`。
 
 ## 能做什么
 

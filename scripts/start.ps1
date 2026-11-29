@@ -7,6 +7,7 @@ param(
     [ValidateRange(0, 65535)]
     [int]$Port = 0,
     [string]$CodexPath,
+    [string]$FollowThreadId,
     [string]$NodePath,
     [switch]$Demo,
     [switch]$Pet,
@@ -57,6 +58,15 @@ try {
     $packageRoot = Split-Path -Parent $PSScriptRoot
     $petScript = Join-Path $PSScriptRoot 'pet.ps1'
 
+    if (-not $FollowThreadId -and $env:CODEX_THREAD_ID -and -not $Demo -and -not $PSBoundParameters.ContainsKey('Port') -and ($Pet -or $PetOnly -or $PSBoundParameters.Count -eq 0)) {
+        $FollowThreadId = $env:CODEX_THREAD_ID
+    }
+    if ($FollowThreadId) {
+        if ($Demo -or $PSBoundParameters.ContainsKey('Port')) { throw '当前聊天跟随无需演示服务或端口。' }
+        $id = ([guid]$FollowThreadId).ToString()
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $petScript -FollowThreadId $id
+        exit $LASTEXITCODE
+    }
     if ($PetOnly) {
         $psExe = Join-Path $PSHOME 'powershell.exe'
         if (-not (Test-Path -LiteralPath $psExe -PathType Leaf)) {

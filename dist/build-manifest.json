@@ -1,25 +1,25 @@
 {
   "format": 1,
-  "version": "0.4.0",
-  "sourceHash": "4b068d2c22541eb24e9042c5e4cc491229db24f913c937ee70f54a8ff1970677",
+  "version": "0.5.0",
+  "sourceHash": "715bfa4e9b3b9540b0cbda86cbf57a22603ad7fd48733352b2eb2c850a72a149",
   "files": {
     "dist/panel.html": {
-      "sha256": "485b6b232557eca4bb28332298273b7eb6fbb4f39a57e3ec9d85b3b7066b7403",
+      "sha256": "da0c5e7e3ba09f296325eb067fbc7ddc1523df7f4d97cbf1545fb5a590d44862",
       "bytes": 7041432
     },
     "dist/pet.html": {
-      "sha256": "489d22779e325ac676ba8aedf6f760acd28da7cf6e531bf797e4ec893e97a3fb",
+      "sha256": "ad9ce8f943f51b3c4b90a28a022ff8ee9caf9ae8aa90860f3a88836f98abb474",
       "bytes": 7011496
     }
   },
   "inputs": {
-    "package.json": "44cabfd50a5daef096e6adeba33cfa64a141c042309c33ebc12715a904e8df07",
-    "plugin.json": "aac51c879270730f6dcf02fe618b73462d498487cd22e5dcc382ac42d4d5a95c",
-    "ui/index.html": "32c57937da22e20a91a7087bf70b8aff1fe323bdab3e6a73f1e9684b470d7e3d",
+    "package.json": "1619fb4597b548b9fb303a0fca32f506ebebec4d52128e3f9faae40dc6d4b552",
+    "plugin.json": "1885b4adedc3db36de0a4f21d4bf76a5e117677d0ab51419b04dce5741dc1a10",
+    "ui/index.html": "3ae3a4b6f99f2f071ffad2965a6fce29e6fc261a71a92fcab4e32fb9916217fe",
     "ui/pet.html": "0368afd5a17a6a031c26b80939f2619000ec7743ab8ce8161fdae962cf2e5c1d",
     "ui/app.js": "aa64a51701a12fe0a5ad141714c82a9c6f78d9536899199576ee9cced6819c09",
     "ui/pet.js": "0c8f573eb75036a8a91487be5c5d1b5c7ed6b1bb8434a3b6bb109a7018b593ed",
-    "ui/bridge.js": "678f903994684d10ffd0213c9e33e6eeb433e84ceaa0b7d3d35babc009869f57",
+    "ui/bridge.js": "29b23d237823c50d34d8122ccfa004dd4af47c7398db17aa74189f05c66951f8",
     "ui/dragon-state.js": "0d38400051f109c3720b7f79d4a361f533198610d1240d2f996339fb6f179093",
     "ui/body-rig.js": "f0d32ca4576ba72194c7d3526cd7d61f90103d901af1041dd454cfd2bbcfec90",
     "assets/body-rig.json": "df0c3de7b06334ba253c91f62b6e2724fe000c58acc06f49aa8a68c646e2299f",

@@ -70,6 +70,7 @@ function Save-PetPreferences {
 }
 
 function Open-DragonPanel {
+    if ($FollowThreadId) { $state.FooterUntil = $clock.ElapsedMilliseconds + 5000; $window.Show(); return }
     if ($state.HasServer) { Start-Process ($ServerUrl.TrimEnd('/') + '/') }
     else { Start-Process (Join-Path $packageRoot 'dist\panel.html') }
 }
@@ -108,6 +109,7 @@ $tray = New-Object Windows.Forms.NotifyIcon
 $trayIcon = New-Object Drawing.Icon((Join-Path $packageRoot 'assets\tray.ico'))
 $tray.Icon = $trayIcon
 $tray.Text = 'GPT 龙娘 · 双击控制台，右键菜单'
+if ($FollowThreadId) { $tray.Text = 'GPT 龙娘 · 当前聊天只读跟随' }
 $tray.Visible = $true
 $tray.Add_MouseClick({
     param($sender,$eventArgs)

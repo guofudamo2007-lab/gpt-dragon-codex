@@ -989,8 +989,8 @@ body.pet-body.capture-view .stage-ring-inner { max-width:55vh; max-height:55vh }
 .dragon-rig.articulated > .dragon-image { visibility:hidden }
 .dragon-rig:not(.articulated) > .body-skin { visibility:hidden }
 </style>
-  <meta name="dragon-build-version" content="0.4.0">
-  <meta name="dragon-source-hash" content="4b068d2c22541eb24e9042c5e4cc491229db24f913c937ee70f54a8ff1970677">
+  <meta name="dragon-build-version" content="0.5.0">
+  <meta name="dragon-source-hash" content="715bfa4e9b3b9540b0cbda86cbf57a22603ad7fd48733352b2eb2c850a72a149">
 </head>
 <body>
   <div class="app-shell">
@@ -1194,7 +1194,7 @@ npm run demo</pre>
       </details>
     </main>
 
-    <footer class="app-footer"><span>GPT 龙娘 · 独立创作 · v0.4.0</span><span id="transport-label">正在检查运行环境</span></footer>
+    <footer class="app-footer"><span>GPT 龙娘 · 独立创作 · v0.5.0</span><span id="transport-label">正在检查运行环境</span></footer>
   </div>
   
   
@@ -1692,7 +1692,7 @@ if (typeof globalThis !== "undefined") {
       this.initPromise = (async () => {
         const response = await this.request("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "gpt-dragon-codex", version: "0.4.0" },
+          appInfo: { name: "gpt-dragon-codex", version: "0.5.0" },
           appCapabilities: {}
         }, 15000);
         if (!response || !response.protocolVersion) throw new Error("宿主没有完成应用握手，当前仅能预览外观。");
