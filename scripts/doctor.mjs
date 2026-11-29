@@ -143,7 +143,7 @@ async function main() {
   if (json) console.log(JSON.stringify(result, null, 2));
   else {
     for (const check of result.checks) console.log(`${check.ok ? '通过' : '待处理'}  ${check.name}：${check.detail}`);
-    console.log('\n桌面 MCP 面板渲染、Windows 实际运行与真实任务仍需在目标电脑验证。');
+    console.log('\n发行版的桌面 MCP、Windows 实机与真实任务验收结果见 docs/VERIFICATION.md。');
   }
   if (!result.ok) process.exitCode = 1;
 }

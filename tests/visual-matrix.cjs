@@ -33,8 +33,21 @@ const { chromium } = require(process.env.DRAGON_PLAYWRIGHT_MODULE || 'playwright
     await page.locator('#pet-pat-btn').click();
     assert.equal(await page.locator('.face-pat').evaluate(el=>getComputedStyle(el).display),'block');
     assert.equal(await page.locator('.dragon-eyes').evaluate(el=>getComputedStyle(el).visibility),'hidden');
-    await page.waitForSelector('.character-stage.blinking',{timeout:8000});
-    const blink = await page.locator('.face-blink').evaluate(el=>getComputedStyle(el).display);
+    await page.bringToFront();
+    const blink = await page.evaluate(() => new Promise((resolve, reject) => {
+      const stage = document.querySelector('#character-stage');
+      const observer = new MutationObserver(() => {
+        if (!stage.classList.contains('blinking')) return;
+        clearTimeout(timeout);
+        observer.disconnect();
+        resolve(getComputedStyle(stage.querySelector('.face-blink')).display);
+      });
+      const timeout = setTimeout(() => {
+        observer.disconnect();
+        reject(new Error('Blink not observed: form=' + stage.dataset.form + ', hidden=' + document.hidden));
+      }, 8500);
+      observer.observe(stage, {attributes:true, attributeFilter:['class']});
+    }));
     assert.equal(blink,'block');
     await page.goto(pathToFileURL(path.resolve('dist/panel.html')).href);
     await page.locator('#play-show').click();
