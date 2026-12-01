@@ -43,6 +43,20 @@ public sealed class DragonBodySkin
     private double changed, last, clock;
     public readonly MatrixTransform Head = new MatrixTransform();
 
+    public Point Grip(int bone, double x, double y) {
+        var m=matrices[bone];
+        return new Point(m[0]*x+m[2]*y+m[4], m[1]*x+m[3]*y+m[5]);
+    }
+
+    public void BindHands(Viewport3D foreground, Viewport3D body) {
+        foreground.Camera=body.Camera;
+        var hands=new Model3DGroup();
+        hands.Children.Add(new AmbientLight(Colors.White));
+        foreach(var part in parts)
+            if(part.Layer.name=="armL" || part.Layer.name=="armR") hands.Children.Add(part.Model);
+        foreground.Children.Add(new ModelVisual3D { Content=hands });
+    }
+
     public DragonBodySkin(Viewport3D view, string dataFile, BitmapSource atlas)
     {
         rig = new JavaScriptSerializer { MaxJsonLength = 8388608 }.Deserialize<Rig>(File.ReadAllText(dataFile));
@@ -128,5 +142,97 @@ public sealed class DragonBodySkin
         }
         var h=matrices[2];
         Head.Matrix=new Matrix(h[0],h[1],h[2],h[3],h[4]*width/rig.size,h[5]*width/rig.size);
+    }
+}
+
+// Draw the page and pencil at the rig's actual wrist positions. The face and
+// its effort-dependent irises remain separate from these work gestures.
+public sealed class DragonWorkProps : FrameworkElement {
+    readonly DragonBodySkin skin;
+    readonly Stopwatch clock=Stopwatch.StartNew();
+    readonly Brush cover, paper, shadow, gold, ink;
+    readonly Pen edge, rule;
+    string shown="";
+    double since, lowerAt=-1, amount, phase;
+    const double Beat=1.45, Travel=.26;
+    public DragonWorkProps(DragonBodySkin skin) {
+        this.skin=skin;Width=1254;Height=1254;IsHitTestVisible=false;
+        cover=Paint("#9178C3");paper=Paint("#FFF5DE");shadow=Paint("#E5D3BE");
+        gold=Paint("#E3AB62");ink=Paint("#5B4967");
+        edge=new Pen(ink,5);edge.LineJoin=PenLineJoin.Round;edge.Freeze();
+        rule=new Pen(shadow,4);rule.Freeze();
+    }
+    static Brush Paint(string value){
+        var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));b.Freeze();return b;
+    }
+    public string Advance(string activity,string target) {
+        double now=clock.Elapsed.TotalSeconds;
+        if(activity!="running"){
+            if(shown!=""){shown="";InvalidateVisual();}
+            lowerAt=-1;return activity;
+        }
+        if(target!="reading" && target!="writing")target="";
+        if(shown=="" && target!=""){shown=target;since=now;}
+        if(shown=="")return activity;
+        if(target==shown)lowerAt=-1;
+        else if(lowerAt<0){
+            double age=now-since;
+            // Finish the current page or pen stroke, then put the prop down.
+            lowerAt=since+Math.Max(1,Math.Ceiling(age/Beat))*Beat;
+        }
+        amount=Math.Min(1,(now-since)/Travel);
+        if(lowerAt>=0 && now>=lowerAt){
+            amount=Math.Max(0,1-(now-lowerAt)/Travel);
+            if(amount==0){shown=target;since=now;lowerAt=-1;}
+        }
+        phase=(now-since)/Beat;InvalidateVisual();
+        return shown==""?activity:shown;
+    }
+    static void Shape(DrawingContext dc,Brush fill,Pen pen,params Point[] points){
+        var shape=new StreamGeometry();
+        using(var c=shape.Open()){
+            c.BeginFigure(points[0],true,true);
+            for(int i=1;i<points.Length;i++)c.LineTo(points[i],true,false);
+        }
+        shape.Freeze();dc.DrawGeometry(fill,pen,shape);
+    }
+    static Point P(double x,double y){return new Point(x,y);}
+    protected override void OnRender(DrawingContext dc){
+        if(shown=="" || amount<=0)return;
+        var left=skin.Grip(5,455,817);var right=skin.Grip(8,799,818);
+        double x=left.X+68,y=left.Y-22,drop=22*(1-amount);
+        dc.PushOpacity(amount);
+        dc.PushTransform(new TranslateTransform(0,drop));
+        if(shown=="reading"){
+            x=(left.X+right.X)*.5;
+            double spread=Math.Max(.75, Math.Min(1.55,(right.X-left.X+20)/215));
+            dc.PushTransform(new ScaleTransform(spread,1,x,y));
+            Shape(dc,cover,edge,P(x-117,y-67),P(x,y-47),P(x+108,y-69),P(x+109,y+50),P(x,y+70),P(x-117,y+47));
+            Shape(dc,paper,edge,P(x-110,y-74),P(x,y-52),P(x+103,y-77),P(x+103,y+37),P(x,y+60),P(x-110,y+37));
+            dc.DrawLine(rule,P(x,y-51),P(x,y+55));
+            for(int i=0;i<3;i++){
+                dc.DrawLine(rule,P(x-94,y-45+i*20),P(x-22,y-30+i*20));
+                dc.DrawLine(rule,P(x+18,y-31+i*20),P(x+87,y-47+i*20));
+            }
+            double turn=Math.Min(1,Math.Max(0,(phase%1-.52)/.42));
+            if(turn>0 && turn<1){
+                double tip=Math.Cos(turn*Math.PI)*100, lift=Math.Sin(turn*Math.PI)*33;
+                Shape(dc,paper,rule,P(x,y-52),P(x+tip,y-72-lift),P(x+tip,y+36-lift),P(x,y+58));
+            }
+            dc.Pop();
+        }else{
+            // The paper stays in the left hand; the pencil follows the other wrist.
+            double tipX=right.X-48,tipY=right.Y+43;
+            double outer=Math.Max(x+98,tipX+20);
+            Shape(dc,paper,edge,P(x-94,y-13),P(outer,y-4),P(outer-11,Math.Max(y+82,tipY+15)),P(x-108,y+69));
+            for(int i=0;i<3;i++) dc.DrawLine(rule,P(x-73,y+9+i*15),P(x+24,y+14+i*15));
+            double endX=right.X+86,endY=right.Y-25;
+            double mark=Math.Min(27,5+22*(phase*3%1));
+            dc.DrawLine(edge,P(tipX-mark,tipY+2),P(tipX,tipY));
+            Shape(dc,gold,edge,P(tipX+8,tipY-10),P(endX,endY),P(endX+5,endY+9),P(tipX+13,tipY-1));
+            Shape(dc,cover,edge,P(endX,endY),P(endX+8,endY-4),P(endX+13,endY+5),P(endX+5,endY+9));
+            Shape(dc,ink,null,P(tipX+8,tipY-10),P(tipX+13,tipY-1),P(tipX,tipY));
+        }
+        dc.Pop();dc.Pop();
     }
 }

@@ -1,28 +1,28 @@
 {
   "format": 1,
-  "version": "0.5.0",
-  "sourceHash": "715bfa4e9b3b9540b0cbda86cbf57a22603ad7fd48733352b2eb2c850a72a149",
+  "version": "0.6.1",
+  "sourceHash": "4df39c4fbc0be3313e2cd1f4e882849e3e88bc6007af5ddef8347c1d7c5ec807",
   "files": {
     "dist/panel.html": {
-      "sha256": "da0c5e7e3ba09f296325eb067fbc7ddc1523df7f4d97cbf1545fb5a590d44862",
-      "bytes": 7041432
+      "sha256": "6fefc07ca6cf90067833bcf7773530726cb8fabd276bcc468d00772236d3bbe9",
+      "bytes": 7123096
     },
     "dist/pet.html": {
-      "sha256": "ad9ce8f943f51b3c4b90a28a022ff8ee9caf9ae8aa90860f3a88836f98abb474",
-      "bytes": 7011496
+      "sha256": "7a8aa6a67e0a1e70bf9b38cbb1277c21dd0719772ab8a9767242c7fa2e2e7c55",
+      "bytes": 7093160
     }
   },
   "inputs": {
-    "package.json": "1619fb4597b548b9fb303a0fca32f506ebebec4d52128e3f9faae40dc6d4b552",
-    "plugin.json": "1885b4adedc3db36de0a4f21d4bf76a5e117677d0ab51419b04dce5741dc1a10",
-    "ui/index.html": "3ae3a4b6f99f2f071ffad2965a6fce29e6fc261a71a92fcab4e32fb9916217fe",
+    "package.json": "5cca0247a9a3e768e24ce66cc10c4e6c160fe5f72871511b864de472d00b518a",
+    "plugin.json": "edf2ddd15ccf68142f5f51591aa6f1d59c02a423e20d35ddab33ad4c114a269d",
+    "ui/index.html": "3fd8e25b07ab839702a9b638c7d2bf9f2132fc6c995e40a9d8c86b0e4ba8dd93",
     "ui/pet.html": "0368afd5a17a6a031c26b80939f2619000ec7743ab8ce8161fdae962cf2e5c1d",
     "ui/app.js": "aa64a51701a12fe0a5ad141714c82a9c6f78d9536899199576ee9cced6819c09",
     "ui/pet.js": "0c8f573eb75036a8a91487be5c5d1b5c7ed6b1bb8434a3b6bb109a7018b593ed",
-    "ui/bridge.js": "29b23d237823c50d34d8122ccfa004dd4af47c7398db17aa74189f05c66951f8",
+    "ui/bridge.js": "cb14226df5ef1cf07bc5d4661336c1936d154bb3f94132ae5cab75ec4750a6f6",
     "ui/dragon-state.js": "0d38400051f109c3720b7f79d4a361f533198610d1240d2f996339fb6f179093",
     "ui/body-rig.js": "f0d32ca4576ba72194c7d3526cd7d61f90103d901af1041dd454cfd2bbcfec90",
-    "assets/body-rig.json": "df0c3de7b06334ba253c91f62b6e2724fe000c58acc06f49aa8a68c646e2299f",
+    "assets/body-rig.json": "56999f78ec5bc5a1521fc3b56dc812fb23d6cff52c677b0c7ee52b9fcd37861d",
     "ui/style.css": "6b85c5d66fb22727b398235dc849de4542f2b04b0a58171c4f5266cc82d7a9d4",
     "assets/dragon-awake.png": "b1668f25505852f33a1f19152922e3ef58b6e9183c17de9b88ccfa47abea10a4",
     "assets/body-atlas.png": "754c7767ad922bc31091389d868c954cf9cc555772d0c34f99be9feb58588c0a",

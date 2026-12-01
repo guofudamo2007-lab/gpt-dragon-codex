@@ -17,6 +17,7 @@ $state.LastTick = 0
 $state.NextScreenCheck = 5000
 $state.Face = ''
 $state.DragOrigin = $null
+$state.WheelRemainder = 0
 $state.LastPointer = [Windows.Forms.Cursor]::Position
 
 $hash = [Security.Cryptography.SHA256]::Create()
@@ -55,7 +56,7 @@ function Place-Pet([int]$x, [int]$y, [bool]$snap) {
 function Save-PetPreferences {
     if (-not $window.IsLoaded) { return }
     $rect = Get-PetRect
-    $data = @{version=1; x=$rect.Left; y=$rect.Top; size=$state.SizeKey; opacity=$window.Opacity
+    $data = @{version=1; x=$rect.Left; y=$rect.Top; size=$state.SizeKey; sizeDip=$state.SpritePx; opacity=$window.Opacity
         topmost=$window.Topmost; follow=$state.MouseFollow; pure=$state.Pure; sound=$state.Sound
         pass=$state.Pass; taskbar=$window.ShowInTaskbar}
     $tmp = $null
@@ -70,11 +71,16 @@ function Save-PetPreferences {
 }
 
 function Open-DragonPanel {
-    if ($FollowThreadId) { $state.FooterUntil = $clock.ElapsedMilliseconds + 5000; $window.Show(); return }
+    if ($FollowThreadId) {
+        Start-Process ("codex://threads/" + ([guid]$FollowThreadId).ToString())
+        return
+    }
     if ($state.HasServer) { Start-Process ($ServerUrl.TrimEnd('/') + '/') }
     else { Start-Process (Join-Path $packageRoot 'dist\panel.html') }
 }
 
+# Keep the grip reachable when the pointer crosses the transparent gap below the feet.
+$window.Add_MouseLeave({ $state.FooterUntil = [Math]::Max([long]$state.FooterUntil, $clock.ElapsedMilliseconds + 900L) })
 function Update-Footer {
     $visible = -not $state.Pure -or $window.IsMouseOver -or $clock.ElapsedMilliseconds -lt $state.FooterUntil -or $state.ServerConn -eq 'disconnected'
     if ($visible -eq $state.FooterVisible) { return }
@@ -138,7 +144,16 @@ $alertButton.Background = '#FFFCF9FF'
 $alertButton.Foreground = '#FF583784'
 $alertButton.BorderBrush = '#FFAD8DD3'
 $alertButton.Cursor = [Windows.Input.Cursors]::Hand
-$alertButton.Add_Click({ $alertPopup.IsOpen = $false; Open-DragonPanel })
+$alertButton.MaxWidth = 290
+$alertButton.Add_Click({
+    try {
+        Open-DragonPanel
+        if ($FollowThreadId -and $state.ChatNotice -in @('completed','failed')) {
+            [IO.File]::WriteAllText($receiptPath,$state.NoticeKey)
+        }
+        $alertPopup.IsOpen = $false
+    } catch { $alertButton.ToolTip = "未能打开聊天：$($_.Exception.Message)" }
+})
 $alertPopup.Child = $alertButton
 foreach ($spec in @(@('pure','纯净陪伴模式'),@('pass','鼠标穿透（写代码免打扰）'),@('sound','任务轻提示音'),@('taskbar','显示任务栏图标'))) {
     $item = New-Object Windows.Controls.MenuItem
@@ -161,8 +176,13 @@ foreach ($spec in @(@('pure','纯净陪伴模式'),@('pass','鼠标穿透（写�
 }
 $window.Add_ContentRendered({
     $savedSize = Get-SafeProp $prefs 'size' $Size
-    if (-not $sizeMap.ContainsKey([string]$savedSize)) { $savedSize = $Size }
-    Apply-Size $savedSize
+    $savedDip = 0
+    if ($savedSize -eq 'custom' -and [int]::TryParse([string](Get-SafeProp $prefs 'sizeDip' 0), [ref]$savedDip) -and $savedDip -ge 140 -and $savedDip -le 560) {
+        Apply-Size 'custom' $savedDip
+    } else {
+        if (-not $sizeMap.ContainsKey([string]$savedSize)) { $savedSize = $Size }
+        Apply-Size $savedSize
+    }
     $window.UpdateLayout()
     $window.Topmost = -not $NoTopmost -and [bool](Get-SafeProp $prefs 'topmost' $true)
     $state.MouseFollow = -not $NoMouseFollow -and [bool](Get-SafeProp $prefs 'follow' $true)

@@ -24,8 +24,8 @@ test('atlas rectangles are disjoint and skin weights address valid geometry', as
   assert.equal(rig.layers.length,7);
 });
 
-test('all eighteen clips maintain FK joint attachments and a planted foot bone', () => {
-  assert.equal(Object.keys(rig.clips).length,18);
+test('all twenty-four clips maintain FK joint attachments and a planted foot bone', () => {
+  assert.equal(Object.keys(rig.clips).length,24);
   for (const clip of Object.values(rig.clips)) for (const frame of clip.frames) {
     assert.deepEqual(frame[0],[1,0,0,1,0,0]);
     assert.equal(frame.length,rig.bones.length);

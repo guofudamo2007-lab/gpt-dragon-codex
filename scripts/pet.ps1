@@ -120,6 +120,8 @@ $xaml = @"
       </Grid.RenderTransform>
 
       <Viewport3D x:Name="BodyViewport" ClipToBounds="False"/>
+      <Viewbox x:Name="WorkLayer" IsHitTestVisible="False"/>
+      <Viewport3D x:Name="HandsViewport" Visibility="Collapsed" IsHitTestVisible="False"/>
 
       <Image x:Name="FaceImage" Stretch="Uniform" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
       <Viewbox IsHitTestVisible="False">
@@ -177,7 +179,13 @@ $xaml = @"
     <Border x:Name="FooterPill" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Top"
             CornerRadius="99" Padding="10,2" Opacity="0.88"
             Background="#E0FFFFFF" BorderBrush="#CCDAD1EC" BorderThickness="1">
-      <TextBlock x:Name="FooterText" FontSize="10" Foreground="#5A4F75" FontFamily="Microsoft YaHei UI, Segoe UI" Text="演示 · 清醒 · 待机"/>
+      <StackPanel Orientation="Horizontal">
+        <TextBlock x:Name="FooterText" FontSize="10" Foreground="#5A4F75" FontFamily="Microsoft YaHei UI, Segoe UI" Text="演示 · 清醒 · 待机"/>
+        <Border x:Name="SizeGrip" Margin="4,0,-5,0" Padding="5,0" Background="Transparent"
+                Cursor="SizeNS" ToolTip="上下拖动调大小，也可以在龙娘身上滚动滚轮">
+          <TextBlock Text="↕" FontWeight="Bold" Foreground="#78599D" IsHitTestVisible="False"/>
+        </Border>
+      </StackPanel>
     </Border>
   </Grid>
 </Window>
@@ -223,6 +231,10 @@ foreach ($face in @('pat','blink','running','failed','needs_input','completed'))
     $faces[$face] = New-BitmapSource (Join-Path $packageRoot "assets\face-$face.png")
 }
 $skin = New-Object DragonBodySkin($window.FindName('BodyViewport'), (Join-Path $packageRoot 'assets\body-rig.json'), (New-BitmapSource (Join-Path $packageRoot 'assets\body-atlas.png')))
+$workProps = [DragonWorkProps]::new($skin)
+$handsViewport=$window.FindName('HandsViewport')
+if ($FollowThreadId) { $skin.BindHands($handsViewport,$window.FindName('BodyViewport')) }
+$window.FindName('WorkLayer').Child = $workProps
 $faceImage.RenderTransform = $skin.Head
 $eyeTransforms = New-Object Windows.Media.TransformGroup
 $eyeTransforms.Children.Add($eyeParallax)
@@ -351,8 +363,8 @@ function Update-EyeLayout([double]$px) {
     [System.Windows.Controls.Canvas]::SetTop($statusBadge,  $px * 0.12)
 }
 
-function Apply-Size([string]$key) {
-    $px = $sizeMap[$key]
+function Apply-Size([string]$key, [double]$customSize = 260) {
+    $px = if ($key -eq 'custom') { [Math]::Round((Clamp-Double $customSize 140 560)) } else { $sizeMap[$key] }
     $state.SizeKey = $key
     $state.SpritePx = $px
     $stageGrid.Width = $px; $stageGrid.Height = $px
@@ -564,7 +576,7 @@ Add-MenuAction $actMenu '已完成'   { Set-DemoSelection $state.DemoForm $state
 Add-MenuAction $actMenu '出错'     { Set-DemoSelection $state.DemoForm $state.EffortIndex 'failed'; Apply-VisualAppearance; Send-DemoSync } | Out-Null
 [void]$menu.Items.Add($actMenu)
 
-$sizeMenu = New-Object System.Windows.Controls.MenuItem; $sizeMenu.Header = '窗口尺寸'
+$sizeMenu = New-Object System.Windows.Controls.MenuItem; $sizeMenu.Header = '窗口尺寸（滚轮可微调）'
 Add-MenuAction $sizeMenu '小号 (200px)' { Apply-Size 'sm' } | Out-Null
 Add-MenuAction $sizeMenu '中号 (260px)' { Apply-Size 'md' } | Out-Null
 Add-MenuAction $sizeMenu '大号 (320px)' { Apply-Size 'lg' } | Out-Null
@@ -649,31 +661,85 @@ $window.ContextMenu = $menu
 
 . (Join-Path $PSScriptRoot 'pet-desktop.ps1')
 
+function Test-HeadPoint($point) {
+    return $point.X -gt $stageGrid.Width*0.24 -and $point.X -lt $stageGrid.Width*0.76 -and
+        $point.Y -ge 0 -and $point.Y -lt $stageGrid.Height*0.47
+}
+
+function Update-PointerGesture($point) {
+    $dx = $point.X - $state.DragOrigin.X
+    $dy = $point.Y - $state.DragOrigin.Y
+    if (-not $state.Dragged) {
+        $limit = [Windows.Forms.SystemInformation]::DragSize
+        if ([Math]::Abs($dx) -lt $limit.Width -and [Math]::Abs($dy) -lt $limit.Height) { return }
+        $state.Dragged = $true
+    }
+    if ($state.Sizing) {
+        Apply-Size 'custom' ($state.StartSize + $dy / $state.StartScale)
+    } else {
+        [DragonDesktop]::Move($hwnd, ($state.StartRect.Left + $dx), ($state.StartRect.Top + $dy))
+    }
+}
+
+$sizeGrip = $window.FindName('SizeGrip')
 $window.Add_MouseLeftButtonDown({
     param($sender,$e)
+    if ($state.Pass -or -not $window.CaptureMouse()) { return }
     $state.DragOrigin = [Windows.Forms.Cursor]::Position
-    [void]$window.CaptureMouse()
+    $state.StartRect = Get-PetRect
+    $state.StartSize = $state.SpritePx
+    $state.StartScale = [Windows.PresentationSource]::FromVisual($window).CompositionTarget.TransformToDevice.M22
+    $state.Sizing = $sizeGrip.IsMouseOver -or $sizeGrip.IsAncestorOf($e.OriginalSource) -or $e.OriginalSource -eq $sizeGrip
+    $state.PressedHead = Test-HeadPoint ($e.GetPosition($stageGrid))
+    $state.Dragged = $false
+    $e.Handled = $true
 })
 $window.Add_MouseMove({
     param($sender,$e)
-    if ($null -eq $state.DragOrigin -or $e.LeftButton -ne 'Pressed') { return }
-    $pos = [Windows.Forms.Cursor]::Position
-    $delta = [Windows.Forms.SystemInformation]::DragSize
-    if ([Math]::Abs($pos.X-$state.DragOrigin.X) -lt $delta.Width -and [Math]::Abs($pos.Y-$state.DragOrigin.Y) -lt $delta.Height) { return }
-    $state.DragOrigin = $null
-    $window.ReleaseMouseCapture()
-    try { $window.DragMove() } catch {}
-    $rect = Get-PetRect
-    Place-Pet $rect.Left $rect.Top $true
-    Save-PetPreferences
+    if ($null -ne $state.DragOrigin -and $e.LeftButton -eq 'Pressed') {
+        Update-PointerGesture ([Windows.Forms.Cursor]::Position)
+    }
 })
 $window.Add_MouseLeftButtonUp({
     param($sender,$e)
     if ($null -eq $state.DragOrigin) { return }
+    Update-PointerGesture ([Windows.Forms.Cursor]::Position)
+    $moved = $state.Dragged
+    $pat = -not $moved -and -not $state.Sizing -and $state.PressedHead -and (Test-HeadPoint ($e.GetPosition($stageGrid)))
     $state.DragOrigin = $null
     $window.ReleaseMouseCapture()
-    $pt = $e.GetPosition($stageGrid)
-    if ($pt.X -gt $stageGrid.Width*0.24 -and $pt.X -lt $stageGrid.Width*0.76 -and $pt.Y -lt $stageGrid.Height*0.47 -and $pt.Y -ge 0) { Trigger-Pat }
+    if ($moved) {
+        $rect = Get-PetRect
+        Place-Pet $rect.Left $rect.Top $true
+        Save-PetPreferences
+    } elseif ($pat) { Trigger-Pat }
+    $e.Handled = $true
+})
+$window.Add_LostMouseCapture({ $state.DragOrigin = $null })
+$wheelSave = New-Object Windows.Threading.DispatcherTimer
+$wheelSave.Interval = [TimeSpan]::FromMilliseconds(280)
+$wheelSave.Add_Tick({ $wheelSave.Stop(); Save-PetPreferences })
+$window.Add_PreviewMouseWheel({
+    param($sender,$e)
+    if ($state.Pass -or $null -ne $state.DragOrigin) { return }
+    $rect = Get-PetRect
+    $point = [Windows.Forms.Cursor]::Position
+    $before = $state.SpritePx
+    $state.WheelRemainder += $e.Delta
+    $steps = [Math]::Truncate($state.WheelRemainder / 120)
+    $state.WheelRemainder -= 120 * $steps
+    $e.Handled = $true
+    if ($steps -eq 0) { return }
+    Apply-Size 'custom' ($before + 16 * $steps)
+    $window.UpdateLayout()
+    $after = Get-PetRect
+    $fx = ($point.X - $rect.Left) / [Math]::Max(1, $rect.Right - $rect.Left)
+    $fy = ($point.Y - $rect.Top) / [Math]::Max(1, $rect.Bottom - $rect.Top)
+    $x = $point.X - $fx * ($after.Right - $after.Left)
+    $y = $point.Y - $fy * ($after.Bottom - $after.Top)
+    Place-Pet ([int]$x) ([int]$y) $false
+    $wheelSave.Stop()
+    $wheelSave.Start()
 })
 
 # Lightweight 30 FPS Procedural Animation & Damped Mouse Follow Timer
@@ -844,6 +910,10 @@ $timer.Add_Tick({
     }
 
     $poseActivity = if ($facial -eq 'pat') { 'pat' } else { $state.Activity }
+    if ($FollowThreadId) {
+        $poseActivity = $workProps.Advance($poseActivity, $state.Work)
+        $handsViewport.Visibility = if ($poseActivity -in 'reading','writing') { 'Visible' } else { 'Collapsed' }
+    }
     $skin.Pose($state.Form, $poseActivity, ($state.Form -eq 'sleepy' -and $state.EyeIntensity -eq 0.0), $stageGrid.Width)
     $rigTranslate.X = $tx + $state.FollowShiftX
     $rigTranslate.Y = $ty + $state.FollowShiftY
@@ -996,6 +1066,7 @@ if ($FollowThreadId) { . (Join-Path $PSScriptRoot 'follow-chat.ps1') }
 $window.Add_Closed({
     if ($chatTimer) { $chatTimer.Stop() }
     if ($chatReader) { $chatReader.Dispose() }
+    if ($FollowThreadId -and $watchPath) { [IO.File]::Delete($watchPath) }
     $timer.Stop()
     if ($pollStartTimer) { $pollStartTimer.Stop() }
     if ($pollCheckTimer) { $pollCheckTimer.Stop() }
@@ -1005,4 +1076,9 @@ $window.Add_Closed({
 Update-EyeLayout $initialPx
 Apply-VisualAppearance
 $timer.Start()
-[void]$window.ShowDialog()
+# EnsureHandle has already created this HWND. A modal loop can disable that
+# existing HWND along with the tray windows, making clicks produce a system beep.
+$frame = New-Object Windows.Threading.DispatcherFrame
+$window.Add_Closed({ $wheelSave.Stop(); $frame.Continue = $false })
+$window.Show()
+[Windows.Threading.Dispatcher]::PushFrame($frame)

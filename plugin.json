@@ -1,16 +1,17 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gpt-dragon-codex",
-  "version": "0.5.0",
-  "description": "用白紫龙娘面板与陪伴小窗选择推理强度，并运行由插件创建的本地 Codex 会话。",
+  "version": "0.6.1",
+  "description": "龙娘在桌面跟随指定的 Codex 聊天。推理档位改变形态，读写工具驱动手部动作，完成和等待确认时留下便签。",
   "keywords": ["codex", "mcp", "reasoning", "dragon", "companion"],
   "extensions": {
     "com.openai": {
+      "hooks": "./scripts/chat-hooks.json",
       "requires_local_executor": true,
       "interface": {
         "displayName": "GPT 龙娘 · Codex",
         "shortDescription": "龙娘推理面板、陪伴小窗与本地 Codex 会话",
-        "longDescription": "在龙娘面板或陪伴小窗中选择模型与推理强度，查看三形态与五种状态反馈，并向插件自己创建的 Codex 会话提交任务。支持无额度离线外观演示、MCP 面板与本机浏览器／Windows 透明陪伴小窗。",
+        "longDescription": "将 Windows 桌宠绑定到当前 Codex 聊天，看龙娘随推理档位变换形态、翻页和落笔。切到其他软件后，完成便签可带你返回原聊天。启用插件钩子后也能收到权限提醒。独立面板支持模型与推理档位选择、本地会话和离线演示。",
         "category": "Productivity",
         "defaultPrompt": ["打开 GPT 龙娘控制台。"],
         "brandColor": "#B9A6EF"

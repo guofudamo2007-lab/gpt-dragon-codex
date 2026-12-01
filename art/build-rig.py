@@ -164,6 +164,8 @@ atlas.save(ASSETS/"body-atlas.png",optimize=True)
 # left/right wings and the two tail joints. Distinct cyclic anticipation and
 # drag are baked before interpolation so the two renderers share identical FK.
 poses = {
+ "reading":     [1,4, -25,-23,10, 22,24,-8, 3,-3, 2,-3],
+ "writing":     [2,5, -18,-10,4, 32,24,-12, 2,-3, 4,-5],
  "idle":        [0,-1, 3,-4,1, -2,4,-1, 0,0, 0,0],
  "running":     [-2,3, -4,-14,9, -8,26,-10, 8,-10, -10,15],
  "needs_input": [3,4, 6,-3,4, -21,-15,-9, -5,-13, 10,-12],
@@ -172,6 +174,8 @@ poses = {
  "pat":         [-3,-4, -8,-18,-6, 10,19,8, 5,-6, 17,18]
 }
 waves = {
+ "reading":     [.5,1.6, 1,2,1, 2,5,5, 1,2, 3,4],
+ "writing":     [.7,1.1, 1,1,1, 2,3.5,7, 1,2, 3,4],
  "idle":        [1.25,1.4, 3,3,2, 2,3,2, 5,5, 7,6],
  "running":     [1,1.5, 3,7,5, 5,9,6, 6,6, 8,9],
  "needs_input": [1.1,2.5, 3,4,2, 4,7,8, 6,5, 9,7],
@@ -190,6 +194,7 @@ for form, gain, period in [("sleepy",.68,4.2),("awake",1,3.2),("awakened",1.15,2
             world = [np.eye(3)]
             for i,(_,parent,px,py) in enumerate(bones[1:]):
                 wave = math.sin(theta+phase[i])
+                if activity=="writing" and i in (5,6,7): wave=math.sin(theta*3+phase[i])
                 angle = gain*(pose[i]+direction[i]*waves[activity][i]*wave)
                 if form=="sleepy" and i==1: angle+=2.5
                 rad=math.radians(angle)
