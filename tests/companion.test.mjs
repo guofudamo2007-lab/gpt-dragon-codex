@@ -101,3 +101,9 @@ test('current-chat follower handles native events without starting a model task'
   const result=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(root,'tests/chat-follow.ps1')],{encoding:'utf8',windowsHide:true});
   assert.equal(result.status,0,result.stderr);
 });
+
+test('desktop carry detects sustained shaking, ignores slow motion and jitter, and recovers', {skip:process.platform!=='win32'}, () => {
+  const result=spawnSync('powershell.exe',['-NoProfile','-STA','-ExecutionPolicy','Bypass','-File',
+    path.join(root,'tests/native-carry.ps1'),'-LogicOnly'],{encoding:'utf8',windowsHide:true});
+  assert.equal(result.status,0,result.stderr);
+});

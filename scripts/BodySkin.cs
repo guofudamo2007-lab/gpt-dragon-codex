@@ -135,11 +135,12 @@ public sealed class DragonBodySkin
         // Keep authored clip transitions independent of the pointer overlay.
         // Each joint inherits its parent's extra rotation about its posed pivot.
         double hold = Math.Max(0, Math.Min(1, Carry.Lift));
-        var rest = Carry.Active ? rig.clips[form+"-idle"].frames[0] : null;
+        bool overlay = Carry.Active || Carry.Dizzy;
+        var rest = overlay ? rig.clips[form+"-idle"].frames[0] : null;
         for (int i=0; i<rendered.Length; i++) {
             var m = matrices[i];
             var pose = new Matrix(m[0],m[1],m[2],m[3],m[4],m[5]);
-            if (Carry.Active) {
+            if (overlay) {
                 var r = rest[i];
                 pose = new Matrix(m[0]+(r[0]-m[0])*hold, m[1]+(r[1]-m[1])*hold,
                     m[2]+(r[2]-m[2])*hold, m[3]+(r[3]-m[3])*hold,
@@ -190,6 +191,35 @@ public sealed class DragonCarry {
         }
         public bool Quiet { get { return Math.Abs(position)<.002 && Math.Abs(speed)<.025; } }
     }
+    // Confirm a change of direction only after travelling one fifth of a
+    // character width back from a peak. Tiny hand tremors never count.
+    struct ShakeAxis {
+        double peak, peakTime, lastTurn;
+        int direction, turns;
+        public bool Sample(double position,double now) {
+            double distance=position-peak;
+            if (direction==0) {
+                if (Math.Abs(distance)>=.20) {
+                    direction=Math.Sign(distance); peak=position; peakTime=now;
+                }
+                return false;
+            }
+            if (distance*direction>0) { peak=position; peakTime=now; return false; }
+            if (distance*direction>-.20) return false;
+            double duration=Math.Max(.001,now-peakTime);
+            bool brisk=duration<=.32 && Math.Abs(distance)/duration>=1.1;
+            turns=brisk ? (turns>0 && now-lastTurn<=.62 ? turns+1 : 1) : 0;
+            direction=-direction; peak=position; peakTime=lastTurn=now;
+            return turns>=3;
+        }
+    }
+    ShakeAxis horizontal, vertical;
+    double dizzyLeft, dizzyAge;
+    bool animated;
+    const double Recovery=2.4;
+    public bool Dizzy { get { return dizzyLeft>0; } }
+    public double DizzyStrength { get { return Math.Min(1,Math.Min(dizzyAge/.10,dizzyLeft/.55)); } }
+    public double DizzyPhase { get { return animated ? dizzyAge*4.1 : 0; } }
     Spring lift, swing, rise, tail;
     Point pin;
     double lastX, lastY, travelX, travelY, beat;
@@ -199,12 +229,18 @@ public sealed class DragonCarry {
 
     public void Begin(double pinX,double pinY) {
         pin = new Point(Math.Max(0,Math.Min(1,pinX)),Math.Max(0,Math.Min(1,pinY)));
+        horizontal=vertical=new ShakeAxis();
         lastX=lastY=travelX=travelY=beat=0;
         Held=Active=true;
     }
     // Distances are measured in sprite widths, independent of size and monitor DPI.
-    public void Track(double x,double y) {
+    public void Track(double x,double y,double seconds) {
         if (!Held) return;
+        bool shakeX=horizontal.Sample(x,seconds), shakeY=vertical.Sample(y,seconds);
+        if (shakeX || shakeY) {
+            if (!Dizzy) dizzyAge=0;
+            dizzyLeft=Recovery;
+        }
         travelX += x-lastX; travelY += y-lastY;
         lastX=x; lastY=y;
     }
@@ -216,7 +252,13 @@ public sealed class DragonCarry {
         else lift.speed=Math.Min(lift.speed,-4*lift.position);
     }
     public void Step(double seconds,bool animate) {
-        if (!Active || seconds<=0) return;
+        if (seconds<=0) return;
+        animated=animate;
+        if (Dizzy) {
+            dizzyLeft=Math.Max(0,dizzyLeft-seconds);
+            dizzyAge+=seconds;
+        }
+        if (!Active) return;
         if (!animate) {
             lift = new Spring {position=Held ? 1 : 0};
             tail=swing=rise=new Spring(); travelX=travelY=0; Active=Held;
@@ -247,6 +289,7 @@ public sealed class DragonCarry {
         double stretch=.05*lift.position-.046*rise.position;
         m.ScaleAt(1-stretch*.58,1+stretch,x,y);
         m.RotateAt(sway*swing.position,x,y);
+        if (Dizzy && animated) m.RotateAt(Math.Sin(DizzyPhase*1.7)*4*DizzyStrength,size*.5,size*.82);
         return m;
     }
     public double JointAngle(string name,string form) {
@@ -255,7 +298,7 @@ public sealed class DragonCarry {
         double flutter = Math.Sin(beat*(form=="sleepy" ? 5 : 9))*l*3;
         switch(name) {
             case "spine": return -3*l+3*s;
-            case "head": return 5*l-9*s+3*v;
+            case "head": return 5*l-9*s+3*v+DizzyStrength*(3+4*Math.Sin(DizzyPhase*1.7-.5));
             case "shoulderL": return -26*l+8*s+5*v;
             case "shoulderR": return 26*l+8*s-5*v;
             case "elbowL": return -40*l+6*s;
@@ -268,6 +311,62 @@ public sealed class DragonCarry {
             case "tailTip": return 8*l+18*tail.position+6*v;
             default: return 0;
         }
+    }
+}
+
+// Drawn in the master artwork's coordinates; the viewbox shares the head
+// transform with the painted expressions, even on a moving or resized pet.
+public sealed class DragonDizzyFace : FrameworkElement {
+    readonly Geometry spiral, star;
+    readonly Pen eyelidInk, glint, starEdge;
+    readonly Brush iris, gold, lilac;
+    double strength, phase;
+    public DragonDizzyFace() {
+        Width=Height=1254; IsHitTestVisible=false;
+        iris=new SolidColorBrush(Color.FromRgb(220,204,250));
+        gold=new SolidColorBrush(Color.FromRgb(255,220,130));
+        lilac=new SolidColorBrush(Color.FromRgb(222,193,255));
+        eyelidInk=new Pen(new SolidColorBrush(Color.FromRgb(91,61,132)),5.0);
+        glint=new Pen(Brushes.White,7.5);
+        starEdge=new Pen(new SolidColorBrush(Color.FromRgb(112,79,142)),3.3);
+        foreach(var pen in new[]{eyelidInk,glint,starEdge}) {
+            pen.StartLineCap=pen.EndLineCap=PenLineCap.Round; pen.LineJoin=PenLineJoin.Round; pen.Freeze();
+        }
+        var line=new StreamGeometry();
+        using (var g=line.Open()) {
+            g.BeginFigure(new Point(0,0),false,false);
+            for(int i=1;i<=80;i++) {
+                double t=i/80.0, a=t*Math.PI*3.25;
+                g.LineTo(new Point(t*24*Math.Cos(a),t*24*Math.Sin(a)),true,true);
+            }
+        }
+        spiral=line; spiral.Freeze();
+        star=Geometry.Parse("M 0,-22 Q 3,-6 9,-5 L 19,-4 Q 7,1 6,6 L 2,21 Q -2,8 -7,5 L -19,2 Q -6,-2 -5,-7 Z"); star.Freeze();
+    }
+    public void Update(double amount,double angle) {
+        if (strength==amount && (amount==0 || phase==angle)) return;
+        strength=amount; phase=angle; InvalidateVisual();
+    }
+    protected override void OnRender(DrawingContext dc) {
+        if (strength<=0) return;
+        dc.PushOpacity(strength);
+        for(int i=0;i<2;i++) {
+            dc.PushTransform(new TranslateTransform(i==0 ? 533 : 710,505));
+            dc.DrawEllipse(iris,null,new Point(0,0),26,25);
+            dc.PushTransform(new RotateTransform((i==0 ? 1 : -1)*phase*50));
+            dc.DrawGeometry(null,glint,spiral);
+            dc.DrawGeometry(null,eyelidInk,spiral);
+            dc.Pop(); dc.Pop();
+        }
+        for(int i=0;i<3;i++) {
+            double a=phase+i*2*Math.PI/3, depth=(Math.Sin(a)+1)*.5;
+            dc.PushTransform(new TranslateTransform(624+201*Math.Cos(a),121+42*Math.Sin(a)));
+            dc.PushTransform(new ScaleTransform(1.08+.55*depth,1.08+.55*depth));
+            dc.PushTransform(new RotateTransform(18*Math.Cos(a)));
+            dc.DrawGeometry(i==1 ? lilac : gold,starEdge,star);
+            dc.Pop(); dc.Pop(); dc.Pop();
+        }
+        dc.Pop();
     }
 }
 

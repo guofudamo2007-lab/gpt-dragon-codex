@@ -135,6 +135,7 @@ $xaml = @"
           <TextBlock x:Name="PatHeart" Canvas.Left="780" Canvas.Top="236" Text="♡" FontSize="78" FontWeight="Bold" Foreground="#F384AE" Opacity="0"/>
         </Canvas>
       </Viewbox>
+      <Viewbox x:Name="DizzyLayer" IsHitTestVisible="False"/>
       <Canvas x:Name="OverlayCanvas" Width="$initialPx" Height="$initialPx" IsHitTestVisible="False">
         <Canvas x:Name="EyeLayerCanvas" Width="$initialPx" Height="$initialPx">
           <Canvas.RenderTransform>
@@ -238,6 +239,10 @@ $handsViewport=$window.FindName('HandsViewport')
 if ($FollowThreadId) { $skin.BindHands($handsViewport,$window.FindName('BodyViewport')) }
 $workLayer.Child = $workProps
 $faceImage.RenderTransform = $skin.Head
+$dizzyLayer = $window.FindName('DizzyLayer')
+$dizzyLayer.RenderTransform = $skin.Head
+$dizzyFace = [DragonDizzyFace]::new()
+$dizzyLayer.Child = $dizzyFace
 $eyeTransforms = New-Object Windows.Media.TransformGroup
 $eyeTransforms.Children.Add($eyeParallax)
 $eyeTransforms.Children.Add($skin.Head)
@@ -684,7 +689,7 @@ function Update-PointerGesture($point) {
         Apply-Size 'custom' ($state.StartSize + $dy / $state.StartScale)
     } else {
         $physicalSize = $state.StartSize * $state.StartScale
-        $carry.Track($dx / $physicalSize, $dy / $physicalSize)
+        $carry.Track($dx / $physicalSize, $dy / $physicalSize, $clock.Elapsed.TotalSeconds)
         [DragonDesktop]::Move($hwnd, ($state.StartRect.Left + $dx), ($state.StartRect.Top + $dy))
     }
 }
@@ -763,7 +768,7 @@ $timer.Add_Tick({
     $busy = $state.Form -eq 'awakened' -or $state.Activity -notin @('idle','unknown') -or $state.PatTicks -gt 0 -or $state.BubbleTicks -gt 0 -or $now -lt $state.OpenEyesAt -or ($state.MouseFollow -and $cursor -ne $state.LastPointer)
     $state.LastPointer = $cursor
     $carry.Step(($elapsed / 1000.0), [Windows.SystemParameters]::ClientAreaAnimation)
-    $interval = if ($carry.Active) { 24 } elseif ($busy) { 32 } else { 100 }
+    $interval = if ($carry.Active -or $carry.Dizzy) { 24 } elseif ($busy) { 32 } else { 100 }
     if ($timer.Interval.TotalMilliseconds -ne $interval) { $timer.Interval = [TimeSpan]::FromMilliseconds($interval) }
     if ($now -ge $state.NextScreenCheck -and $null -eq $state.DragOrigin) {
         $rect = Get-PetRect
@@ -778,12 +783,13 @@ $timer.Add_Tick({
             $state.DoubleBlink = $false; $state.NextBlink = $now + (Get-Random -Minimum 2400 -Maximum 7000)
         }
     }
-    $facial = if ($carry.Held -and $state.Form -ne 'sleepy') { 'needs_input' } elseif ($state.PatTicks -gt 0) { 'pat' } elseif ($state.Form -ne 'sleepy' -and $now -lt $state.OpenEyesAt) { 'blink' } elseif ($state.Form -ne 'sleepy' -and $faces.ContainsKey($state.Activity)) { $state.Activity } else { '' }
+    $dizzyFace.Update($carry.DizzyStrength,$carry.DizzyPhase)
+    $facial = if ($carry.Dizzy) { '' } elseif ($carry.Held -and $state.Form -ne 'sleepy') { 'needs_input' } elseif ($state.PatTicks -gt 0) { 'pat' } elseif ($state.Form -ne 'sleepy' -and $now -lt $state.OpenEyesAt) { 'blink' } elseif ($state.Form -ne 'sleepy' -and $faces.ContainsKey($state.Activity)) { $state.Activity } else { '' }
     if ($state.Face -ne $facial) {
         $state.Face = $facial
         $faceImage.Source = if ($facial) { $faces[$facial] } else { $null }
     }
-    $eyeLayerCanvas.Opacity = if ($facial -in @('pat','blink')) { 0 } else { 1 }
+    $eyeLayerCanvas.Opacity = if ($facial -in @('pat','blink')) { 0 } else { 1.0-$carry.DizzyStrength }
     $ultra = $state.EyeLevel -eq 'ultra'
     $starField.Opacity = if ($ultra) { 0.88 + 0.12 * [Math]::Sin($state.Phase*2.1) } else { 0 }
     $dust.Opacity = if ($ultra) { 0.55 + 0.35 * [Math]::Sin($state.Phase) } else { 0 }
@@ -921,11 +927,11 @@ $timer.Add_Tick({
 
     $poseActivity = if ($facial -eq 'pat') { 'pat' } else { $state.Activity }
     if ($FollowThreadId) {
-        $workLayer.Opacity = 1.0 - (Clamp-Double ($carry.Lift * 1.6) 0 1)
+        $workLayer.Opacity = 1.0 - [Math]::Max((Clamp-Double ($carry.Lift * 1.6) 0 1), $carry.DizzyStrength)
         $poseActivity = $workProps.Advance($poseActivity, $state.Work)
         $handsViewport.Visibility = if ($poseActivity -in 'reading','writing') { 'Visible' } else { 'Collapsed' }
     }
-    $skin.Pose($state.Form, $poseActivity, ($state.Form -eq 'sleepy' -and $state.EyeIntensity -eq 0.0), $stageGrid.Width)
+    $skin.Pose($state.Form, $poseActivity, ($state.Form -eq 'sleepy' -and $state.EyeIntensity -eq 0.0 -and -not $carry.Dizzy), $stageGrid.Width)
     $rigTranslate.X = $tx + $state.FollowShiftX
     $rigTranslate.Y = $ty + $state.FollowShiftY
     $rigRotate.Angle = $rot + $state.FollowTilt

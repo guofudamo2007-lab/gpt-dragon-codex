@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gpt-dragon-codex",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "龙娘在桌面跟随指定的 Codex 聊天。推理档位改变形态，读写工具驱动手部动作，完成和等待确认时留下便签。",
   "keywords": ["codex", "mcp", "reasoning", "dragon", "companion"],
   "extensions": {
