@@ -24,7 +24,13 @@ public sealed class DragonBodySkin
         public double period { get; set; }
         public double[][][] frames { get; set; }
     }
+    public sealed class Bone {
+        public string name { get; set; }
+        public int parent { get; set; }
+        public double[] pivot { get; set; }
+    }
     public sealed class Rig {
+        public Bone[] bones { get; set; }
         public int size { get; set; }
         public Layer[] layers { get; set; }
         public Dictionary<string,Clip> clips { get; set; }
@@ -39,13 +45,14 @@ public sealed class DragonBodySkin
     private readonly List<Part> parts = new List<Part>();
     private readonly Stopwatch timer = Stopwatch.StartNew();
     private readonly double[][] matrices, from;
+    private readonly Matrix[] rendered, inherited;
+    public readonly DragonCarry Carry = new DragonCarry();
     private string lastClip;
     private double changed, last, clock;
     public readonly MatrixTransform Head = new MatrixTransform();
 
     public Point Grip(int bone, double x, double y) {
-        var m=matrices[bone];
-        return new Point(m[0]*x+m[2]*y+m[4], m[1]*x+m[3]*y+m[5]);
+        return rendered[bone].Transform(new Point(x,y));
     }
 
     public void BindHands(Viewport3D foreground, Viewport3D body) {
@@ -61,6 +68,8 @@ public sealed class DragonBodySkin
     {
         rig = new JavaScriptSerializer { MaxJsonLength = 8388608 }.Deserialize<Rig>(File.ReadAllText(dataFile));
         int bones = rig.clips["awake-idle"].frames[0].Length;
+        rendered = new Matrix[bones];
+        inherited = new Matrix[bones];
         matrices = new double[bones][];
         from = new double[bones][];
         for (int i=0; i<bones; i++) {
@@ -123,6 +132,29 @@ public sealed class DragonBodySkin
             double dest=a[i][j]+(b[i][j]-a[i][j])*f;
             matrices[i][j]=from[i][j]+(dest-from[i][j])*smooth;
         }
+        // Keep authored clip transitions independent of the pointer overlay.
+        // Each joint inherits its parent's extra rotation about its posed pivot.
+        double hold = Math.Max(0, Math.Min(1, Carry.Lift));
+        var rest = Carry.Active ? rig.clips[form+"-idle"].frames[0] : null;
+        for (int i=0; i<rendered.Length; i++) {
+            var m = matrices[i];
+            var pose = new Matrix(m[0],m[1],m[2],m[3],m[4],m[5]);
+            if (Carry.Active) {
+                var r = rest[i];
+                pose = new Matrix(m[0]+(r[0]-m[0])*hold, m[1]+(r[1]-m[1])*hold,
+                    m[2]+(r[2]-m[2])*hold, m[3]+(r[3]-m[3])*hold,
+                    m[4]+(r[4]-m[4])*hold, m[5]+(r[5]-m[5])*hold);
+                var joint = rig.bones[i];
+                var offset = joint.parent < 0 ? Carry.Root(form,rig.size) : inherited[joint.parent];
+                if (joint.parent >= 0) {
+                    var pivot = offset.Transform(pose.Transform(new Point(joint.pivot[0],joint.pivot[1])));
+                    offset.RotateAt(Carry.JointAngle(joint.name,form),pivot.X,pivot.Y);
+                }
+                inherited[i] = offset;
+                pose.Append(offset);
+            }
+            rendered[i] = pose;
+        }
         for(int z=0;z<parts.Count;z++) {
             var part=parts[z];
             if(part.Layer.name=="sleepFace") {
@@ -133,15 +165,109 @@ public sealed class DragonBodySkin
             // would schedule a separate WPF invalidation for every vertex.
             var positions=new Point3DCollection(part.Layer.vertices.Length);
             foreach(var v in part.Layer.vertices) {
-                var m=matrices[(int)v[2]];var n=matrices[(int)v[3]];
-                double x=v[0], y=v[1], w=v[4];
-                double ax=m[0]*x+m[2]*y+m[4], ay=m[1]*x+m[3]*y+m[5];
-                positions.Add(new Point3D(ax+w*(n[0]*x+n[2]*y+n[4]-ax),-(ay+w*(n[1]*x+n[3]*y+n[5]-ay)),z));
+                var point = new Point(v[0],v[1]);
+                var aPos = rendered[(int)v[2]].Transform(point);
+                var bPos = rendered[(int)v[3]].Transform(point);
+                double w = v[4];
+                positions.Add(new Point3D(aPos.X+w*(bPos.X-aPos.X), -(aPos.Y+w*(bPos.Y-aPos.Y)), z));
             }
             positions.Freeze();part.Mesh.Positions=positions;
         }
-        var h=matrices[2];
-        Head.Matrix=new Matrix(h[0],h[1],h[2],h[3],h[4]*width/rig.size,h[5]*width/rig.size);
+        var h=rendered[2];
+        h.OffsetX *= width/rig.size;
+        h.OffsetY *= width/rig.size;
+        Head.Matrix=h;
+    }
+}
+
+// The window follows the hand exactly. Its skeleton carries the inertia.
+public sealed class DragonCarry {
+    struct Spring {
+        public double position, speed;
+        public void Step(double target,double dt,double rate,double damping) {
+            speed += ((target-position)*rate*rate - 2*damping*rate*speed)*dt;
+            position += speed*dt;
+        }
+        public bool Quiet { get { return Math.Abs(position)<.002 && Math.Abs(speed)<.025; } }
+    }
+    Spring lift, swing, rise, tail;
+    Point pin;
+    double lastX, lastY, travelX, travelY, beat;
+    public bool Held { get; private set; }
+    public bool Active { get; private set; }
+    public double Lift { get { return lift.position; } }
+
+    public void Begin(double pinX,double pinY) {
+        pin = new Point(Math.Max(0,Math.Min(1,pinX)),Math.Max(0,Math.Min(1,pinY)));
+        lastX=lastY=travelX=travelY=beat=0;
+        Held=Active=true;
+    }
+    // Distances are measured in sprite widths, independent of size and monitor DPI.
+    public void Track(double x,double y) {
+        if (!Held) return;
+        travelX += x-lastX; travelY += y-lastY;
+        lastX=x; lastY=y;
+    }
+    public void Release() {
+        if (!Held) return;
+        Held=false;
+        // A flick can cross the threshold and release between two render ticks.
+        if (lift.position < .12) { lift.position=.12; lift.speed=1.8; }
+        else lift.speed=Math.Min(lift.speed,-4*lift.position);
+    }
+    public void Step(double seconds,bool animate) {
+        if (!Active || seconds<=0) return;
+        if (!animate) {
+            lift = new Spring {position=Held ? 1 : 0};
+            tail=swing=rise=new Spring(); travelX=travelY=0; Active=Held;
+            return;
+        }
+        double dt=Math.Min(.14,seconds);
+        double vx=Math.Tanh(travelX/(dt*1.7));
+        double vy=Math.Tanh(travelY/(dt*1.7));
+        travelX=travelY=0;
+        if (Held) beat+=dt;
+        // Small fixed-size substeps keep a slow dispatcher tick stable.
+        int count=(int)Math.Ceiling(dt*120);
+        for(int i=0;i<count;i++) {
+            double h=dt/count;
+            lift.Step(Held ? 1 : 0,h,18,Held ? .76 : .48);
+            swing.Step(vx,h,19,.63);
+            rise.Step(vy,h,16,.70);
+            tail.Step(swing.position,h,12,.48);
+        }
+        if (!Held && lift.Quiet && swing.Quiet && tail.Quiet && rise.Quiet) {
+            lift=swing=rise=tail=new Spring(); Active=false;
+        }
+    }
+    public Matrix Root(string form,int size) {
+        double x=pin.X*size, y=pin.Y*size;
+        double sway = form=="sleepy" ? 18 : form=="awakened" ? 12 : 15;
+        var m=Matrix.Identity;
+        double stretch=.05*lift.position-.046*rise.position;
+        m.ScaleAt(1-stretch*.58,1+stretch,x,y);
+        m.RotateAt(sway*swing.position,x,y);
+        return m;
+    }
+    public double JointAngle(string name,string form) {
+        double l=lift.position, s=swing.position, v=rise.position;
+        double wing = (form=="awakened" ? 23 : 16)*l;
+        double flutter = Math.Sin(beat*(form=="sleepy" ? 5 : 9))*l*3;
+        switch(name) {
+            case "spine": return -3*l+3*s;
+            case "head": return 5*l-9*s+3*v;
+            case "shoulderL": return -26*l+8*s+5*v;
+            case "shoulderR": return 26*l+8*s-5*v;
+            case "elbowL": return -40*l+6*s;
+            case "elbowR": return 40*l+6*s;
+            case "wristL": return 10*l-5*s;
+            case "wristR": return -10*l-5*s;
+            case "wingL": return wing+flutter+7*s-7*v;
+            case "wingR": return -wing-flutter+7*s+7*v;
+            case "tailRoot": return 9*l+9*s+8*v;
+            case "tailTip": return 8*l+18*tail.position+6*v;
+            default: return 0;
+        }
     }
 }
 

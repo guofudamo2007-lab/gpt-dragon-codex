@@ -231,10 +231,12 @@ foreach ($face in @('pat','blink','running','failed','needs_input','completed'))
     $faces[$face] = New-BitmapSource (Join-Path $packageRoot "assets\face-$face.png")
 }
 $skin = New-Object DragonBodySkin($window.FindName('BodyViewport'), (Join-Path $packageRoot 'assets\body-rig.json'), (New-BitmapSource (Join-Path $packageRoot 'assets\body-atlas.png')))
+$carry = $skin.Carry
+$workLayer = $window.FindName('WorkLayer')
 $workProps = [DragonWorkProps]::new($skin)
 $handsViewport=$window.FindName('HandsViewport')
 if ($FollowThreadId) { $skin.BindHands($handsViewport,$window.FindName('BodyViewport')) }
-$window.FindName('WorkLayer').Child = $workProps
+$workLayer.Child = $workProps
 $faceImage.RenderTransform = $skin.Head
 $eyeTransforms = New-Object Windows.Media.TransformGroup
 $eyeTransforms.Children.Add($eyeParallax)
@@ -673,10 +675,16 @@ function Update-PointerGesture($point) {
         $limit = [Windows.Forms.SystemInformation]::DragSize
         if ([Math]::Abs($dx) -lt $limit.Width -and [Math]::Abs($dy) -lt $limit.Height) { return }
         $state.Dragged = $true
+        if (-not $state.Sizing) {
+            $carry.Begin($state.GrabPoint.X / $state.StartSize, $state.GrabPoint.Y / $state.StartSize)
+            $timer.Interval = [TimeSpan]::FromMilliseconds(24)
+        }
     }
     if ($state.Sizing) {
         Apply-Size 'custom' ($state.StartSize + $dy / $state.StartScale)
     } else {
+        $physicalSize = $state.StartSize * $state.StartScale
+        $carry.Track($dx / $physicalSize, $dy / $physicalSize)
         [DragonDesktop]::Move($hwnd, ($state.StartRect.Left + $dx), ($state.StartRect.Top + $dy))
     }
 }
@@ -690,7 +698,8 @@ $window.Add_MouseLeftButtonDown({
     $state.StartSize = $state.SpritePx
     $state.StartScale = [Windows.PresentationSource]::FromVisual($window).CompositionTarget.TransformToDevice.M22
     $state.Sizing = $sizeGrip.IsMouseOver -or $sizeGrip.IsAncestorOf($e.OriginalSource) -or $e.OriginalSource -eq $sizeGrip
-    $state.PressedHead = Test-HeadPoint ($e.GetPosition($stageGrid))
+    $state.GrabPoint = $e.GetPosition($stageGrid)
+    $state.PressedHead = Test-HeadPoint $state.GrabPoint
     $state.Dragged = $false
     $e.Handled = $true
 })
@@ -715,7 +724,7 @@ $window.Add_MouseLeftButtonUp({
     } elseif ($pat) { Trigger-Pat }
     $e.Handled = $true
 })
-$window.Add_LostMouseCapture({ $state.DragOrigin = $null })
+$window.Add_LostMouseCapture({ $carry.Release(); $state.DragOrigin = $null })
 $wheelSave = New-Object Windows.Threading.DispatcherTimer
 $wheelSave.Interval = [TimeSpan]::FromMilliseconds(280)
 $wheelSave.Add_Tick({ $wheelSave.Stop(); Save-PetPreferences })
@@ -753,7 +762,8 @@ $timer.Add_Tick({
     $cursor = [Windows.Forms.Cursor]::Position
     $busy = $state.Form -eq 'awakened' -or $state.Activity -notin @('idle','unknown') -or $state.PatTicks -gt 0 -or $state.BubbleTicks -gt 0 -or $now -lt $state.OpenEyesAt -or ($state.MouseFollow -and $cursor -ne $state.LastPointer)
     $state.LastPointer = $cursor
-    $interval = if ($busy) { 32 } else { 100 }
+    $carry.Step(($elapsed / 1000.0), [Windows.SystemParameters]::ClientAreaAnimation)
+    $interval = if ($carry.Active) { 24 } elseif ($busy) { 32 } else { 100 }
     if ($timer.Interval.TotalMilliseconds -ne $interval) { $timer.Interval = [TimeSpan]::FromMilliseconds($interval) }
     if ($now -ge $state.NextScreenCheck -and $null -eq $state.DragOrigin) {
         $rect = Get-PetRect
@@ -768,7 +778,7 @@ $timer.Add_Tick({
             $state.DoubleBlink = $false; $state.NextBlink = $now + (Get-Random -Minimum 2400 -Maximum 7000)
         }
     }
-    $facial = if ($state.PatTicks -gt 0) { 'pat' } elseif ($state.Form -ne 'sleepy' -and $now -lt $state.OpenEyesAt) { 'blink' } elseif ($state.Form -ne 'sleepy' -and $faces.ContainsKey($state.Activity)) { $state.Activity } else { '' }
+    $facial = if ($carry.Held -and $state.Form -ne 'sleepy') { 'needs_input' } elseif ($state.PatTicks -gt 0) { 'pat' } elseif ($state.Form -ne 'sleepy' -and $now -lt $state.OpenEyesAt) { 'blink' } elseif ($state.Form -ne 'sleepy' -and $faces.ContainsKey($state.Activity)) { $state.Activity } else { '' }
     if ($state.Face -ne $facial) {
         $state.Face = $facial
         $faceImage.Source = if ($facial) { $faces[$facial] } else { $null }
@@ -911,6 +921,7 @@ $timer.Add_Tick({
 
     $poseActivity = if ($facial -eq 'pat') { 'pat' } else { $state.Activity }
     if ($FollowThreadId) {
+        $workLayer.Opacity = 1.0 - (Clamp-Double ($carry.Lift * 1.6) 0 1)
         $poseActivity = $workProps.Advance($poseActivity, $state.Work)
         $handsViewport.Visibility = if ($poseActivity -in 'reading','writing') { 'Visible' } else { 'Collapsed' }
     }

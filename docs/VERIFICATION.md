@@ -1,3 +1,7 @@
+# 0.6.2 Windows 拖动动作
+
+在 Windows PowerShell 5.1 的实际 WPF 桌宠上运行 `tests/native-carry.ps1 -Out <独立目录> -Frames`。测试将可复现的屏幕坐标送入拖动处理器，记录 99 帧原生窗口画面。最终一次回放中，慢拖、快拖、反向、停住时的根骨骼倾角依次为 1.2°、5.6°、−7.1°、0.0°。停住仍保留收手姿势，松手后恢复原来的工作状态。另验证了上下拖动、短促甩动和 Windows 减弱动画设置。该回放使用合成输入；本轮系统指针测试受到其他指针移动影响，未走完全程。
+
 # 0.6.1 Windows 点击与缩放
 
 旧版的 WPF 窗口在创建原生句柄后调用 ShowDialog。对正在运行的桌宠实测，Win32 IsWindowEnabled 返回 False。新版用非模态窗口和独立的 DispatcherFrame，Windows PowerShell 5.1 下 IsWindowEnabled 返回 True。
